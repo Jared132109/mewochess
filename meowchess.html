@@ -1,0 +1,1761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MeowChess</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout concept: a dark control-room page. A live "screen" with a playing chess game opens the page,
+   three numbered keys lead to the training sections, and every plan reacts to the level the visitor picks. */
+:root {
+  --bg: #060a12;
+  --panel: #0c1322;
+  --panel-2: #111c33;
+  --line: #1d2b47;
+  --fg: #e8eef8;
+  --muted: #92a3c0;
+  --accent: #34d9ff;
+  --accent-ink: #04202a;
+  --amber: #ffb347;
+  --sq-light: #f3f7ee;
+  --sq-dark: #4e9a5c;
+  --font-display: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: calc(76px + env(safe-area-inset-top, 0px));
+}
+body {
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(rgba(52, 217, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(52, 217, 255, 0.045) 1px, transparent 1px);
+  background-size: 48px 48px;
+  color: var(--fg);
+  font: 16px/1.6 var(--font-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 24px;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top, 0px);
+  z-index: 30;
+  background: var(--bg);
+}
+.wrap { max-width: 1120px; margin-inline: auto; }
+a { color: var(--accent); }
+h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
+p { margin: 0; }
+.muted { color: var(--muted); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Header */
+.top {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 20;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 12px; }
+.brand {
+  display: flex; align-items: center; gap: 10px;
+  font: 700 17px var(--font-display); letter-spacing: 0.05em;
+  color: var(--fg); text-decoration: none;
+}
+.logo {
+  display: grid; place-items: center; width: 32px; height: 32px;
+  border: 1px solid var(--accent); border-radius: 4px; color: var(--accent);
+  font-size: 20px; line-height: 1;
+}
+.nav { display: flex; gap: 4px; }
+.nav a {
+  padding: 8px 12px; border-radius: 4px; color: var(--muted); text-decoration: none;
+  font: 500 12px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase;
+}
+.nav a:hover { color: var(--fg); background: var(--panel); }
+@media (max-width: 719px) { .nav { display: none; } }
+
+/* Buttons */
+.btn {
+  font: 600 13px var(--font-display); letter-spacing: 0.06em; text-transform: uppercase;
+  padding: 10px 16px; border-radius: 4px; border: 1px solid var(--line);
+  background: var(--panel-2); color: var(--fg); cursor: pointer;
+  text-decoration: none; display: inline-block; line-height: 1.2;
+}
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.sm { padding: 8px 12px; font-size: 12px; }
+.btn:disabled { opacity: 0.4; cursor: default; border-color: var(--line); }
+.btn[aria-pressed="true"].music { border-color: var(--accent); color: var(--accent); }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.tab {
+  font: 600 13px var(--font-display); letter-spacing: 0.04em;
+  padding: 9px 14px; border-radius: 4px; border: 1px solid var(--line);
+  background: var(--panel-2); color: var(--fg); cursor: pointer;
+  display: inline-flex; align-items: center; gap: 8px; line-height: 1.2;
+}
+.tab:hover { border-color: var(--accent); }
+.tab[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.tab .g { display: inline-block; width: 24px; height: 24px; }
+
+/* Hero */
+.hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; align-items: center; padding-block: 48px 24px; }
+@media (min-width: 900px) { .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; } }
+.eyebrow { font: 500 12px var(--font-mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); margin-bottom: 14px; }
+.hero h1 { font-size: clamp(2.3rem, 5.4vw, 3.9rem); line-height: 1.04; font-weight: 700; letter-spacing: -0.01em; }
+.hero h1 .hl { color: var(--accent); }
+.lead { color: var(--muted); max-width: 58ch; margin-top: 16px; }
+.cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+
+/* Screen and board */
+.screen { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; min-width: 0; }
+.screen-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; font: 500 12px var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; }
+.live { display: inline-flex; align-items: center; gap: 8px; color: var(--accent); }
+.live i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.25; } }
+.tag { color: var(--muted); }
+
+.board {
+  position: relative; width: 100%; max-width: 600px; margin-inline: auto; aspect-ratio: 1;
+  container-type: inline-size; overflow: hidden; border-radius: 6px;
+  border: 1px solid var(--line);
+  background: repeating-conic-gradient(var(--sq-dark) 0 25%, var(--sq-light) 0 50%) 0 0 / 25% 25%;
+  box-shadow: 0 0 0 1px rgba(52, 217, 255, 0.14), 0 24px 60px rgba(0, 0, 0, 0.5), 0 0 70px rgba(52, 217, 255, 0.08);
+}
+.layer { position: absolute; inset: 0; pointer-events: none; }
+.sq { position: absolute; left: 0; top: 0; width: 12.5%; height: 12.5%; background: rgba(52, 217, 255, 0.4); }
+.piece {
+  position: absolute; left: 0; top: 0; width: 12.5%; height: 12.5%;
+  display: grid; place-items: center; line-height: 1;
+  user-select: none;
+  transition: transform 0.7s cubic-bezier(0.4, 0.1, 0.2, 1), opacity 0.4s ease, scale 0.4s ease;
+}
+.piece.w, .tab .g { --pc: #ffffff; --pr: #1b2a20; --pd: #1b2a20; }
+.piece.b { --pc: #4a504b; --pr: #0b120d; --pd: #ffffff; }
+.piece svg, .tab .g svg { width: 100%; height: 100%; fill: var(--pc); stroke: var(--pr); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.piece svg { width: 92%; height: 92%; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.35)); }
+.piece svg .ln, .tab .g svg .ln { fill: none; stroke: var(--pd); stroke-width: 1.5; }
+.piece svg .dot, .tab .g svg .dot { fill: var(--pd); stroke: none; }
+.piece.gone { opacity: 0; scale: 0.4; }
+.board.instant .piece { transition: none; }
+.hint {
+  position: absolute; left: 0; top: 0; width: 12.5%; height: 12.5%;
+  border: 0; padding: 0; background: none; cursor: pointer; pointer-events: auto;
+}
+.hint::after {
+  content: ""; position: absolute; inset: 36%; border-radius: 50%;
+  background: var(--accent); box-shadow: 0 0 14px rgba(52, 217, 255, 0.9);
+  transition: transform 0.15s ease;
+}
+.hint:hover::after { transform: scale(1.35); }
+.hint.cap::after { inset: 6%; background: none; box-shadow: none; border: 0.9cqw solid var(--amber); }
+.hint:focus-visible { outline: 2px solid #ffffff; outline-offset: -3px; }
+
+.now { margin-top: 14px; }
+.now-move { font: 700 22px var(--font-display); color: var(--accent); min-height: 1.4em; }
+.now-text { color: var(--muted); font-size: 14px; min-height: 3em; }
+.ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.ctrl input[type="range"] { flex: 1 1 120px; min-width: 0; accent-color: var(--accent); }
+.count { font: 500 12px var(--font-mono); color: var(--muted); min-width: 4.5em; text-align: right; }
+.mlist {
+  position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 2px;
+  margin-top: 12px; max-height: 5.8rem; overflow: auto; font: 13px var(--font-mono); color: var(--muted);
+}
+.mlist .no { padding-left: 6px; color: #5f7396; }
+.mv { font: inherit; color: inherit; background: none; border: 0; padding: 1px 5px; border-radius: 3px; cursor: pointer; }
+.mv:hover { color: var(--fg); }
+.mv.on { background: var(--accent); color: var(--accent-ink); }
+.credit { margin-top: 12px; font-size: 12px; color: #6f82a3; }
+
+/* Keys */
+.keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; padding-block: 24px; }
+.key {
+  display: grid; gap: 6px; padding: 18px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--panel); color: var(--fg); text-decoration: none;
+}
+.key:hover { border-color: var(--accent); }
+.key .n { font: 700 30px/1 var(--font-display); color: var(--accent); }
+.key .t { font: 600 18px var(--font-display); }
+.key .d { color: var(--muted); font-size: 14px; }
+
+/* Panels and sections */
+.panel { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 20px; min-width: 0; }
+.level { display: flex; flex-wrap: wrap; gap: 20px 32px; align-items: center; justify-content: space-between; margin-top: 8px; }
+.level h2 { font-size: 1.5rem; }
+.level .lead { margin-top: 6px; }
+.sec { padding-block: 56px 8px; }
+.sec > h2 { font-size: clamp(1.7rem, 3.6vw, 2.5rem); line-height: 1.1; }
+.sec > .lead { margin: 10px 0 26px; }
+.split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (min-width: 900px) { .split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.panel h3 { font-size: 1.5rem; margin-top: 18px; }
+.panel .tabs + h3 { margin-top: 18px; }
+.panel p.copy { color: var(--muted); margin-top: 6px; }
+.spec { margin-top: 10px; font: 500 13px var(--font-mono); color: var(--muted); }
+.spec b { color: var(--accent); font-weight: 500; }
+.status { margin-top: 12px; min-height: 1.6em; font: 500 13px var(--font-mono); color: var(--amber); }
+.plan { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
+.plan-label { font: 500 12px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+.plan ul { margin: 10px 0 0; padding-left: 1.1rem; display: grid; gap: 8px; color: var(--fg); }
+.trio { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; margin-top: 24px; }
+.mini { border: 1px solid var(--line); border-radius: 6px; padding: 16px; background: var(--panel); }
+.mini h3 { font-size: 1.05rem; }
+.mini p { margin-top: 6px; color: var(--muted); font-size: 14px; }
+
+/* Contact */
+.contact { display: grid; gap: 18px; max-width: 640px; }
+.contact dl { margin: 0; display: grid; gap: 16px; }
+.contact dt { font: 500 12px var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+.contact dd { margin: 4px 0 0; }
+.coach-name { font: 700 clamp(1.5rem, 4vw, 2rem) var(--font-display); }
+.phone { font: 500 clamp(1.7rem, 6vw, 2.8rem) var(--font-mono); letter-spacing: 0.04em; overflow-wrap: anywhere; user-select: all; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.note { font-size: 14px; color: var(--muted); min-height: 1.5em; }
+.foot { margin-top: 56px; padding-block: 24px 8px; border-top: 1px solid var(--line); font: 12px var(--font-mono); color: #6f82a3; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .piece, .hint::after { transition: none; }
+  .live i { animation: none; }
+}
+
+/* MeowChess additions */
+.board > .layer:nth-child(3) { z-index: 2000000; }
+.board > .layer.coords { z-index: 2000001; }
+.cl { position: absolute; font: 700 max(9px, 2.5cqw)/1 var(--font-body); font-style: normal; }
+.cl.g { color: #3a7a47; }
+.cl.w { color: #f3f7ee; }
+.logo { width: 38px; height: 38px; border: 0; border-radius: 0; }
+.logo svg { width: 100%; height: 100%; display: block; }
+.right { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.chip { display: inline-flex; align-items: center; gap: 8px; max-width: 150px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--fg); cursor: pointer; font: 500 13px var(--font-body); }
+.chip:hover { border-color: var(--accent); }
+.chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip small { color: var(--amber); font: 500 12px var(--font-mono); }
+.chip small:empty { display: none; }
+@media (max-width: 480px) { .brand span:last-child { display: none; } .btn.music { padding-inline: 10px; } }
+
+.gate { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; overflow: auto; background: rgba(4, 8, 16, 0.94);
+  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.gate[hidden] { display: none; }
+.gate-card { width: min(460px, 100%); display: grid; gap: 14px; padding: 24px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.gate-card h2 { font-size: 1.8rem; line-height: 1.1; }
+.gate-logo { width: 72px; height: 72px; }
+.gate-logo svg { width: 100%; height: 100%; }
+.gate-btns { display: grid; gap: 10px; }
+.field { display: grid; gap: 6px; }
+.field label { font: 500 12px var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.input { width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--fg); font: 16px var(--font-body); }
+.input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.err { min-height: 1.4em; color: #ff9a9a; font-size: 14px; }
+.otp-box { padding: 12px 14px; border: 1px dashed var(--amber); border-radius: 6px; }
+.otp-box small { display: block; color: var(--muted); }
+.otp-code { font: 700 30px var(--font-mono); letter-spacing: 0.22em; color: var(--amber); }
+.fine { font-size: 13px; color: var(--muted); }
+
+.vs { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 0 auto; max-width: 600px; padding: 8px 2px; font: 600 14px var(--font-display); }
+.vs span:last-child { font: 500 12px var(--font-mono); color: var(--amber); }
+.row2 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.row2 label { font: 500 12px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.row2 select.input { width: auto; padding: 8px 10px; }
+.chk { display: inline-flex; align-items: center; gap: 6px; font: 500 13px var(--font-body); color: var(--fg); }
+.chk input { accent-color: var(--accent); width: 16px; height: 16px; }
+.coach { margin-top: 14px; padding: 12px 14px; min-height: 6.5em; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); font-size: 15px; }
+.coach b { color: var(--accent); }
+.coach b.good { color: #6ee7a0; }
+.coach b.warn { color: var(--amber); }
+.coach b.bad { color: #ff9a9a; }
+.cand { margin-top: 6px; color: var(--muted); font-size: 14px; }
+.cand b { color: var(--fg); }
+.mlist.tall { max-height: 8.5rem; }
+.tab.done::after { content: "\2713"; color: #6ee7a0; }
+.tab[aria-pressed="true"].done::after { color: var(--accent-ink); }
+.sol { margin-top: 10px; font: 500 14px var(--font-mono); color: var(--amber); min-height: 1.4em; }
+.badge { display: inline-block; margin-top: 4px; padding: 3px 8px; border: 1px solid var(--amber); border-radius: 999px; font: 500 12px var(--font-mono); color: var(--amber); }
+.lesson-cap { margin-top: 12px; padding: 10px 12px; min-height: 3.2em; border-left: 3px solid var(--accent); background: var(--panel-2); font-size: 15px; }
+</style>
+
+<style>body{margin:0}[hidden]{display:none!important}img{max-width:100%}</style>
+</head>
+<body>
+<div class="gate" id="gate" hidden>
+  <div class="gate-card" role="dialog" aria-modal="true" aria-labelledby="gTitle">
+    <div id="gChoose" class="gate-btns">
+      <div class="gate-logo" aria-hidden="true"></div>
+      <h2 id="gTitle">Welcome to MeowChess</h2>
+      <p class="muted">Add an account to save your name and rating, or jump straight in as a guest.</p>
+      <button class="btn primary" type="button" id="gAdd">Add an account</button>
+      <button class="btn" type="button" id="gContinue" hidden>Continue</button>
+      <button class="btn" type="button" id="gGuest">Continue as guest</button>
+    </div>
+    <form id="gForm" hidden novalidate>
+      <div class="gate-btns">
+        <h2>Add an account</h2>
+        <div class="field"><label for="fName">Name</label><input class="input" id="fName" autocomplete="name" maxlength="30"></div>
+        <div class="field"><label for="fRating">Rating</label><input class="input" id="fRating" type="number" min="100" max="3000" value="800" inputmode="numeric"></div>
+        <div class="field"><label for="fPhone">Phone number</label><input class="input" id="fPhone" type="tel" autocomplete="tel" inputmode="tel" placeholder="Digits only, with country code if you like"></div>
+        <p class="err" id="fErr" role="alert"></p>
+        <button class="btn primary" type="submit">Send OTP</button>
+        <button class="btn" type="button" id="fBack">Back</button>
+        <p class="fine">Demo only. Your details stay in this browser and no text message is sent.</p>
+      </div>
+    </form>
+    <form id="gOtp" hidden novalidate>
+      <div class="gate-btns">
+        <h2>Enter the OTP</h2>
+        <div class="otp-box"><small>Your demo code (no SMS is sent)</small><div class="otp-code" id="otpCode"></div></div>
+        <div class="field"><label for="oIn">OTP</label><input class="input" id="oIn" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div>
+        <p class="err" id="oErr" role="alert"></p>
+        <button class="btn primary" type="submit">Verify and open MeowChess</button>
+        <button class="btn" type="button" id="oResend">Make a new code</button>
+        <button class="btn" type="button" id="oBack">Back</button>
+      </div>
+    </form>
+  </div>
+</div>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="#top"><span class="logo" id="appLogo" aria-hidden="true"></span><span>MeowChess</span></a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#play">Play</a>
+      <a href="#puzzles">Puzzles</a>
+      <a href="#lessons">Lessons</a>
+      <a href="#openings">Openings</a>
+      <a href="#contact">Contact</a>
+    </nav>
+    <div class="right">
+      <button class="chip" type="button" id="whoBtn" aria-label="Account"><span id="whoName">Guest</span><small id="whoRating"></small></button>
+      <button class="btn music" type="button" data-music aria-pressed="false">Music: off</button>
+    </div>
+  </div>
+</header>
+
+<main id="top" class="wrap">
+  <section class="hero">
+    <div>
+      <p class="eyebrow">Learn, play and train with MeowChess</p>
+      <h1>Learn chess <span class="hl">one move at a time</span></h1>
+      <p class="lead">Watch a famous game from 1858 play out on the board, then learn openings and piece moves with a training plan that fits your level.</p>
+      <div class="cta">
+        <a class="btn primary" href="#play">Play a game</a>
+        <a class="btn" href="#puzzles">Solve puzzles</a>
+        <button class="btn music" type="button" data-music aria-pressed="false">Music: off</button>
+        <button class="btn" type="button" id="songBtn">My song...</button>
+        <button class="btn" type="button" id="ambientBtn" hidden>Built-in music</button>
+      </div>
+      <p class="credit" id="songNote">Want a different tune? Use My song to play your own audio file, such as a track you own.</p>
+      <input type="file" id="songFile" accept="audio/*" hidden>
+      <audio id="songAudio" loop></audio>
+    </div>
+
+    <div class="screen">
+      <div class="screen-bar">
+        <span class="live"><i></i>Now playing</span>
+        <span class="tag">Opera Game &middot; Paris 1858</span>
+      </div>
+      <div class="board" id="heroBoard" role="img" aria-label="Chess board playing the Opera Game of 1858"></div>
+      <div class="now">
+        <div class="now-move" id="heroMove">Start position</div>
+        <p class="now-text" id="heroText">Press play or drag the slider to step through the game.</p>
+      </div>
+      <div class="ctrl">
+        <button class="btn sm" type="button" id="heroPlay">Pause</button>
+        <button class="btn sm" type="button" id="heroRestart">Restart</button>
+        <input type="range" id="heroScrub" min="0" max="33" value="0" aria-label="Position in the game">
+        <span class="count" id="heroCount">0 / 33</span>
+      </div>
+      <div class="mlist" id="heroList"></div>
+      <p class="credit">Paul Morphy (White) against the Duke of Brunswick and Count Isouard (Black), 1858.</p>
+    </div>
+  </section>
+
+  <section class="keys" aria-label="Choose where to start">
+    <a class="key" href="#play"><span class="n">1</span><span class="t">Play MeowBot</span><span class="d">Play a game with a coach that finds your best moves.</span></a>
+    <a class="key" href="#puzzles"><span class="n">2</span><span class="t">Puzzles</span><span class="d">Intermediate checkmate puzzles, about 1400.</span></a>
+    <a class="key" href="#lessons"><span class="n">3</span><span class="t">Lessons</span><span class="d">Pinning, forks, skewers, back-rank mate and queen endgames.</span></a>
+    <a class="key" href="#openings"><span class="n">4</span><span class="t">Learning chess openings</span><span class="d">Step through four classic openings.</span></a>
+    <a class="key" href="#moves"><span class="n">5</span><span class="t">Learning moves</span><span class="d">Try every piece and see where it can go.</span></a>
+    <a class="key" href="#contact"><span class="n">6</span><span class="t">Name and phone</span><span class="d">Get in touch to book your training.</span></a>
+  </section>
+
+  <section class="panel level" aria-labelledby="levelH">
+    <div>
+      <p class="eyebrow">Fit your own training</p>
+      <h2 id="levelH">Pick your level</h2>
+      <p class="lead">Every training plan below changes to match the level you choose.</p>
+    </div>
+    <div class="tabs" id="levelTabs" role="group" aria-label="Your level"></div>
+  </section>
+
+  <section class="sec" id="play">
+    <p class="eyebrow">Key 1</p>
+    <h2>Play MeowBot</h2>
+    <p class="lead">You play White. Choose how strong MeowBot is (up to 1300), then use the coach to find hints and the best moves, and undo any move you regret.</p>
+    <div class="split">
+      <div class="screen">
+        <div class="vs"><span>MeowBot (Black)</span><span id="vsBotR"></span></div>
+        <div class="board" id="playBoard" role="group" aria-label="Game board. Click a piece, then a highlighted square."></div>
+        <div class="vs"><span id="vsYou">Guest (White)</span><span id="vsYouR"></span></div>
+      </div>
+      <div class="panel">
+        <div class="row2">
+          <label for="botRating">MeowBot strength</label>
+          <select class="input" id="botRating">
+            <option>400</option><option>500</option><option>600</option><option>700</option><option selected>800</option><option>900</option><option>1000</option><option>1100</option><option>1200</option><option>1300</option>
+          </select>
+          <button class="btn sm primary" type="button" id="newGame">New game</button>
+        </div>
+        <div class="row2">
+          <button class="btn sm" type="button" id="hintBtn">Hint</button>
+          <button class="btn sm" type="button" id="bestBtn">Best moves</button>
+          <button class="btn sm" type="button" id="undoBtn">Undo</button>
+          <label class="chk"><input type="checkbox" id="coachOn" checked> Coach feedback</label>
+        </div>
+        <p class="status" id="playStatus" role="status"></p>
+        <div class="coach" id="coachBox" aria-live="polite"></div>
+        <div class="mlist tall" id="playList" aria-label="Moves played"></div>
+        <p class="fine" style="margin-top:10px">MeowBot's strength is an estimate, not an official rating. Pawns that reach the last row become queens.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="puzzles">
+    <p class="eyebrow">Key 2</p>
+    <h2>Puzzles</h2>
+    <p class="lead">Intermediate level, around 1400. Each puzzle is a forced checkmate in two moves, and every position was checked by a chess engine.</p>
+    <div class="split">
+      <div class="screen"><div class="board" id="puzzleBoard" role="group" aria-label="Puzzle board"></div></div>
+      <div class="panel">
+        <div class="tabs" id="puzzleTabs" role="group" aria-label="Choose a puzzle"></div>
+        <h3 id="puzTitle"></h3>
+        <span class="badge">Intermediate &middot; about 1400</span>
+        <div class="coach" id="puzSay" aria-live="polite" style="margin-top:12px"></div>
+        <div class="ctrl">
+          <button class="btn sm" type="button" id="puzHint">Hint</button>
+          <button class="btn sm" type="button" id="puzUndo">Undo</button>
+          <button class="btn sm" type="button" id="puzShow">Show solution</button>
+          <button class="btn sm primary" type="button" id="puzNext">Next puzzle</button>
+        </div>
+        <p class="sol" id="puzSolution"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="lessons">
+    <p class="eyebrow">Key 3</p>
+    <h2>Lessons</h2>
+    <p class="lead">Short lessons on the ideas that win games. Step through each one on the board.</p>
+    <div class="split">
+      <div class="screen"><div class="board" id="lessonBoard" role="img" aria-label="Lesson board"></div></div>
+      <div class="panel">
+        <div class="tabs" id="lessonTabs" role="group" aria-label="Choose a lesson"></div>
+        <h3 id="lessonName"></h3>
+        <p class="copy" id="lessonText"></p>
+        <div class="lesson-cap" id="lessonCap" aria-live="polite"></div>
+        <div class="mlist" id="lessonList" aria-label="Lesson moves"></div>
+        <div class="ctrl">
+          <button class="btn sm" type="button" id="lessonPrev">Back</button>
+          <button class="btn sm primary" type="button" id="lessonNext">Next move</button>
+          <button class="btn sm" type="button" id="lessonReset">Reset</button>
+          <span class="count" id="lessonCount"></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="openings">
+    <p class="eyebrow">Key 4</p>
+    <h2>Learning chess openings</h2>
+    <p class="lead">An opening is the first few moves of a game. Choose one, then step through it move by move and watch the pieces come out.</p>
+    <div class="split">
+      <div class="screen"><div class="board" id="openBoard" role="group" aria-label="Opening practice board"></div></div>
+      <div class="panel">
+        <div class="tabs" id="openTabs" role="group" aria-label="Choose an opening"></div>
+        <h3 id="openName"></h3>
+        <p class="copy" id="openIdea"></p>
+        <div class="mlist" id="openList"></div>
+        <div class="ctrl">
+          <button class="btn sm" type="button" id="openPrev">Back</button>
+          <button class="btn sm" type="button" id="openNext">Next move</button>
+          <button class="btn sm" type="button" id="openAuto">Auto-play</button>
+          <button class="btn sm" type="button" id="openReset">Reset</button>
+          <span class="count" id="openCount"></span>
+        </div>
+        <div class="plan">
+          <p class="plan-label" id="planOpenLabel"></p>
+          <ul id="planOpen"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="moves">
+    <p class="eyebrow">Key 5</p>
+    <h2>Learning moves</h2>
+    <p class="lead">Choose a piece, then click a glowing dot to move it. Gold rings mark black pawns you can capture.</p>
+    <div class="split">
+      <div class="screen"><div class="board" id="moveBoard" role="group" aria-label="Piece practice board"></div></div>
+      <div class="panel">
+        <div class="tabs" id="pieceTabs" role="group" aria-label="Choose a piece"></div>
+        <h3 id="pieceName"></h3>
+        <p class="copy" id="pieceText"></p>
+        <p class="spec">Piece value: <b id="pieceValue"></b></p>
+        <p class="status" id="moveStatus" role="status"></p>
+        <div class="ctrl"><button class="btn sm" type="button" id="moveReset">Reset piece</button></div>
+        <div class="plan">
+          <p class="plan-label" id="planMoveLabel"></p>
+          <ul id="planMove"></ul>
+        </div>
+      </div>
+    </div>
+    <div class="trio">
+      <div class="mini"><h3>Castling</h3><p>The king moves two squares toward a rook and the rook jumps to the other side. It works once per game, only if neither piece has moved, nothing stands between them, and the king does not cross an attacked square. Watch it in the Ruy Lopez above.</p></div>
+      <div class="mini"><h3>En passant</h3><p>When an enemy pawn jumps two squares and lands beside your pawn, you may capture it as if it had moved one square. You must do it on the very next move.</p></div>
+      <div class="mini"><h3>Promotion</h3><p>A pawn that reaches the far side of the board becomes a queen, rook, bishop or knight. Most players choose a queen.</p></div>
+    </div>
+  </section>
+
+  <section class="sec" id="contact">
+    <p class="eyebrow">Key 6</p>
+    <h2>Name and phone</h2>
+    <p class="lead">Tell me your level and we will shape the training around you.</p>
+    <div class="panel contact">
+      <dl>
+        <div><dt>Name</dt><dd class="coach-name">Amaan Sarwar Hussain</dd></div>
+        <div><dt>Phone</dt><dd class="phone" id="phoneText">03663357296</dd></div>
+      </dl>
+      <div class="actions">
+        <button class="btn primary" type="button" id="copyPhone">Copy number</button>
+        <a class="btn" id="callLink" href="tel:03663357296">Call</a>
+      </div>
+      <p class="note" id="copyNote" role="status">On a phone, Call opens the dialer. If nothing happens, copy the number.</p>
+    </div>
+  </section>
+
+  <footer class="foot">MeowChess &middot; <span class="coach-name-inline">Amaan Sarwar Hussain</span></footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- Chess engine ---------- */
+  var Chess = (function () {
+    var FILES = 'abcdefgh', START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', MATE = 100000;
+    var KN = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+    var KG = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+    var ORTH = [[-1,0],[1,0],[0,-1],[0,1]], DIAG = [[-1,-1],[-1,1],[1,-1],[1,1]];
+    var VAL = [0, 100, 320, 330, 500, 900, 0];
+    var PST = [null,
+      [0,0,0,0,0,0,0,0,50,50,50,50,50,50,50,50,10,10,20,30,30,20,10,10,5,5,10,25,25,10,5,5,0,0,0,20,20,0,0,0,5,-5,-10,0,0,-10,-5,5,5,10,10,-20,-20,10,10,5,0,0,0,0,0,0,0,0],
+      [-50,-40,-30,-30,-30,-30,-40,-50,-40,-20,0,0,0,0,-20,-40,-30,0,10,15,15,10,0,-30,-30,5,15,20,20,15,5,-30,-30,0,15,20,20,15,0,-30,-30,5,10,15,15,10,5,-30,-40,-20,0,5,5,0,-20,-40,-50,-40,-30,-30,-30,-30,-40,-50],
+      [-20,-10,-10,-10,-10,-10,-10,-20,-10,0,0,0,0,0,0,-10,-10,0,5,10,10,5,0,-10,-10,5,5,10,10,5,5,-10,-10,0,10,10,10,10,0,-10,-10,10,10,10,10,10,10,-10,-10,5,0,0,0,0,5,-10,-20,-10,-10,-10,-10,-10,-10,-20],
+      [0,0,0,0,0,0,0,0,5,10,10,10,10,10,10,5,-5,0,0,0,0,0,0,-5,-5,0,0,0,0,0,0,-5,-5,0,0,0,0,0,0,-5,-5,0,0,0,0,0,0,-5,-5,0,0,0,0,0,0,-5,0,0,0,5,5,0,0,0],
+      [-20,-10,-10,-5,-5,-10,-10,-20,-10,0,0,0,0,0,0,-10,-10,0,5,5,5,5,0,-10,-5,0,5,5,5,5,0,-5,0,0,5,5,5,5,0,-5,-10,5,5,5,5,5,0,-10,-10,0,5,0,0,0,0,-10,-20,-10,-10,-5,-5,-10,-10,-20],
+      [-30,-40,-40,-50,-50,-40,-40,-30,-30,-40,-40,-50,-50,-40,-40,-30,-30,-40,-40,-50,-50,-40,-40,-30,-30,-40,-40,-50,-50,-40,-40,-30,-20,-30,-30,-40,-40,-30,-30,-20,-10,-20,-20,-20,-20,-20,-20,-10,20,20,0,0,0,0,20,20,20,30,10,0,0,10,30,20]];
+    var KEG = [-50,-40,-30,-20,-20,-30,-40,-50,-30,-20,-10,0,0,-10,-20,-30,-30,-10,20,30,30,20,-10,-30,-30,-10,30,40,40,30,-10,-30,-30,-10,30,40,40,30,-10,-30,-30,-10,20,30,30,20,-10,-30,-30,-30,0,0,0,0,-30,-30,-50,-30,-30,-30,-30,-30,-30,-50];
+
+    function sqName(s) { return FILES.charAt(s & 7) + (8 - (s >> 3)); }
+    function sqIdx(n) { return (8 - Number(n.charAt(1))) * 8 + FILES.indexOf(n.charAt(0)); }
+    function fromFen(fen) {
+      var parts = fen.split(' '), b = new Int8Array(64), rows = parts[0].split('/'), r, c, i, ch, lo, cs = 0, f = parts[2] || '-';
+      var map = { p: 1, n: 2, b: 3, r: 4, q: 5, k: 6 };
+      for (r = 0; r < 8; r++) {
+        c = 0;
+        for (i = 0; i < rows[r].length; i++) {
+          ch = rows[r].charAt(i);
+          if (/\d/.test(ch)) c += Number(ch);
+          else { lo = ch.toLowerCase(); b[r * 8 + c] = (ch === lo ? -1 : 1) * map[lo]; c++; }
+        }
+      }
+      if (f.indexOf('K') >= 0) cs |= 1; if (f.indexOf('Q') >= 0) cs |= 2; if (f.indexOf('k') >= 0) cs |= 4; if (f.indexOf('q') >= 0) cs |= 8;
+      return { b: b, turn: parts[1] === 'b' ? -1 : 1, castle: cs, ep: (parts[3] && parts[3] !== '-') ? sqIdx(parts[3]) : -1, half: Number(parts[4] || 0), full: Number(parts[5] || 1) };
+    }
+    function toFen(pos) {
+      var out = [], r, c, v, n, s;
+      for (r = 0; r < 8; r++) {
+        s = ''; n = 0;
+        for (c = 0; c < 8; c++) {
+          v = pos.b[r * 8 + c];
+          if (!v) { n++; continue; }
+          if (n) { s += n; n = 0; }
+          s += (v > 0 ? 'PNBRQK' : 'pnbrqk').charAt(Math.abs(v) - 1);
+        }
+        if (n) s += n;
+        out.push(s);
+      }
+      var cs = (pos.castle & 1 ? 'K' : '') + (pos.castle & 2 ? 'Q' : '') + (pos.castle & 4 ? 'k' : '') + (pos.castle & 8 ? 'q' : '');
+      return out.join('/') + ' ' + (pos.turn === 1 ? 'w' : 'b') + ' ' + (cs || '-') + ' ' + (pos.ep >= 0 ? sqName(pos.ep) : '-') + ' ' + pos.half + ' ' + pos.full;
+    }
+    function attacked(b, sq, by) {
+      var r = sq >> 3, c = sq & 7, i, rr, cc, v, dr, dc;
+      rr = r + (by === 1 ? 1 : -1);
+      if (rr >= 0 && rr < 8) { if (c > 0 && b[rr * 8 + c - 1] === by) return true; if (c < 7 && b[rr * 8 + c + 1] === by) return true; }
+      for (i = 0; i < 8; i++) {
+        rr = r + KN[i][0]; cc = c + KN[i][1];
+        if (rr >= 0 && rr < 8 && cc >= 0 && cc < 8 && b[rr * 8 + cc] === by * 2) return true;
+        rr = r + KG[i][0]; cc = c + KG[i][1];
+        if (rr >= 0 && rr < 8 && cc >= 0 && cc < 8 && b[rr * 8 + cc] === by * 6) return true;
+      }
+      for (i = 0; i < 8; i++) {
+        var d = i < 4 ? ORTH[i] : DIAG[i - 4], a = i < 4 ? by * 4 : by * 3;
+        dr = d[0]; dc = d[1]; rr = r + dr; cc = c + dc;
+        while (rr >= 0 && rr < 8 && cc >= 0 && cc < 8) {
+          v = b[rr * 8 + cc];
+          if (v) { if (v === a || v === by * 5) return true; break; }
+          rr += dr; cc += dc;
+        }
+      }
+      return false;
+    }
+    function kingSq(b, t) { for (var i = 0; i < 64; i++) if (b[i] === t * 6) return i; return -1; }
+    function pseudo(pos) {
+      var b = pos.b, t = pos.turn, out = [], s, v, a, r, c, i, rr, cc, to, tv, d, k, dirs, offs;
+      for (s = 0; s < 64; s++) {
+        v = b[s];
+        if (!v || (v > 0) !== (t > 0)) continue;
+        a = v * t; r = s >> 3; c = s & 7;
+        if (a === 1) {
+          d = t === 1 ? -1 : 1; var start = t === 1 ? 6 : 1, last = t === 1 ? 0 : 7;
+          rr = r + d; to = rr * 8 + c;
+          if (!b[to]) {
+            out.push({ f: s, t: to, pr: rr === last ? 5 : 0 });
+            if (r === start && !b[to + d * 8]) out.push({ f: s, t: to + d * 8, pr: 0, dbl: 1 });
+          }
+          for (k = -1; k <= 1; k += 2) {
+            cc = c + k; if (cc < 0 || cc > 7) continue;
+            to = rr * 8 + cc; tv = b[to];
+            if (tv && (tv > 0) !== (t > 0)) out.push({ f: s, t: to, pr: rr === last ? 5 : 0 });
+            else if (!tv && to === pos.ep) out.push({ f: s, t: to, pr: 0, ep: 1 });
+          }
+        } else if (a === 2 || a === 6) {
+          offs = a === 2 ? KN : KG;
+          for (i = 0; i < 8; i++) {
+            rr = r + offs[i][0]; cc = c + offs[i][1];
+            if (rr < 0 || rr > 7 || cc < 0 || cc > 7) continue;
+            to = rr * 8 + cc; tv = b[to];
+            if (!tv || (tv > 0) !== (t > 0)) out.push({ f: s, t: to, pr: 0 });
+          }
+        } else {
+          dirs = a === 3 ? DIAG : a === 4 ? ORTH : ORTH.concat(DIAG);
+          for (i = 0; i < dirs.length; i++) {
+            rr = r + dirs[i][0]; cc = c + dirs[i][1];
+            while (rr >= 0 && rr < 8 && cc >= 0 && cc < 8) {
+              to = rr * 8 + cc; tv = b[to];
+              if (!tv) out.push({ f: s, t: to, pr: 0 });
+              else { if ((tv > 0) !== (t > 0)) out.push({ f: s, t: to, pr: 0 }); break; }
+              rr += dirs[i][0]; cc += dirs[i][1];
+            }
+          }
+        }
+      }
+      var ks = t === 1 ? 60 : 4, ra = t === 1 ? 56 : 0, rh = t === 1 ? 63 : 7, kb = t === 1 ? 1 : 4, qb = t === 1 ? 2 : 8;
+      if (b[ks] === t * 6 && !attacked(b, ks, -t)) {
+        if ((pos.castle & kb) && b[rh] === t * 4 && !b[ks + 1] && !b[ks + 2] && !attacked(b, ks + 1, -t)) out.push({ f: ks, t: ks + 2, pr: 0, ca: 1 });
+        if ((pos.castle & qb) && b[ra] === t * 4 && !b[ks - 1] && !b[ks - 2] && !b[ks - 3] && !attacked(b, ks - 1, -t)) out.push({ f: ks, t: ks - 2, pr: 0, ca: 2 });
+      }
+      return out;
+    }
+    function make(pos, m) {
+      var b = new Int8Array(pos.b), v = b[m.f], a = Math.abs(v), t = pos.turn, cs = pos.castle, cap = b[m.t];
+      b[m.t] = v; b[m.f] = 0;
+      if (m.ep) b[m.t + (t === 1 ? 8 : -8)] = 0;
+      if (m.pr) b[m.t] = m.pr * t;
+      if (m.ca === 1) { b[m.f + 1] = b[m.f + 3]; b[m.f + 3] = 0; }
+      else if (m.ca === 2) { b[m.f - 1] = b[m.f - 4]; b[m.f - 4] = 0; }
+      if (a === 6) cs &= (t === 1 ? ~3 : ~12);
+      if (m.f === 63 || m.t === 63) cs &= ~1;
+      if (m.f === 56 || m.t === 56) cs &= ~2;
+      if (m.f === 7 || m.t === 7) cs &= ~4;
+      if (m.f === 0 || m.t === 0) cs &= ~8;
+      return { b: b, turn: -t, castle: cs, ep: m.dbl ? (m.f + m.t) / 2 : -1, half: (a === 1 || cap) ? 0 : pos.half + 1, full: pos.full + (t === -1 ? 1 : 0) };
+    }
+    function legal(pos) {
+      var ps = pseudo(pos), out = [], i, np;
+      for (i = 0; i < ps.length; i++) {
+        np = make(pos, ps[i]);
+        if (!attacked(np.b, kingSq(np.b, pos.turn), -pos.turn)) out.push(ps[i]);
+      }
+      return out;
+    }
+    function inCheck(pos) { return attacked(pos.b, kingSq(pos.b, pos.turn), -pos.turn); }
+    function status(pos) {
+      var ms = legal(pos);
+      if (!ms.length) return inCheck(pos) ? { over: true, result: 'mate', loser: pos.turn } : { over: true, result: 'stalemate' };
+      var i, minor = 0, other = 0, v;
+      for (i = 0; i < 64; i++) { v = Math.abs(pos.b[i]); if (v === 2 || v === 3) minor++; else if (v === 1 || v === 4 || v === 5) other++; }
+      if (!other && minor <= 1) return { over: true, result: 'material' };
+      if (pos.half >= 100) return { over: true, result: 'fifty' };
+      return { over: false };
+    }
+    function evaluate(pos) {
+      var b = pos.b, s = 0, i, v, a, w, mat = 0, npW = 0, npB = 0, kw = -1, kb = -1;
+      for (i = 0; i < 64; i++) {
+        v = b[i]; if (!v) continue;
+        a = Math.abs(v);
+        if (a === 6) { if (v > 0) kw = i; else kb = i; continue; }
+        if (a > 1) { if (v > 0) npW += VAL[a]; else npB += VAL[a]; }
+      }
+      var eg = (npW + npB) <= 2600;
+      for (i = 0; i < 64; i++) {
+        v = b[i]; if (!v) continue;
+        a = Math.abs(v); w = v > 0;
+        var p = a === 6 ? (eg ? KEG[w ? i : i ^ 56] : PST[6][w ? i : i ^ 56]) : (VAL[a] + PST[a][w ? i : i ^ 56]);
+        s += w ? p : -p;
+      }
+      function cd(k) { var r = k >> 3, c = k & 7; return Math.max(3 - r, r - 4) + Math.max(3 - c, c - 4); }
+      function md(x, y) { return Math.abs((x >> 3) - (y >> 3)) + Math.abs((x & 7) - (y & 7)); }
+      if (npB === 0 && npW >= 500 && s > 300) s += 12 * cd(kb) + 6 * (14 - md(kw, kb));
+      if (npW === 0 && npB >= 500 && s < -300) s -= 12 * cd(kw) + 6 * (14 - md(kw, kb));
+      return s * pos.turn;
+    }
+    function order(pos, ms) {
+      for (var i = 0; i < ms.length; i++) {
+        var m = ms[i], cap = Math.abs(pos.b[m.t]);
+        m.o = (cap ? 10 * VAL[cap] - VAL[Math.abs(pos.b[m.f])] / 10 : (m.ep ? 900 : 0)) + (m.pr ? 800 : 0);
+      }
+      ms.sort(function (x, y) { return y.o - x.o; });
+    }
+    function quiesce(pos, alpha, beta, qd) {
+      var stand = evaluate(pos);
+      if (stand >= beta) return beta;
+      if (qd <= 0) return stand;
+      if (stand > alpha) alpha = stand;
+      var ms = pseudo(pos), i, np, sc, caps = [];
+      for (i = 0; i < ms.length; i++) if (pos.b[ms[i].t] || ms[i].ep || ms[i].pr) caps.push(ms[i]);
+      order(pos, caps);
+      for (i = 0; i < caps.length; i++) {
+        np = make(pos, caps[i]);
+        if (attacked(np.b, kingSq(np.b, pos.turn), -pos.turn)) continue;
+        sc = -quiesce(np, -beta, -alpha, qd - 1);
+        if (sc >= beta) return beta;
+        if (sc > alpha) alpha = sc;
+      }
+      return alpha;
+    }
+    function negamax(pos, depth, alpha, beta, ply) {
+      var ms = legal(pos), i, sc, best = -Infinity;
+      if (!ms.length) return inCheck(pos) ? -MATE + ply : 0;
+      if (depth <= 0) return quiesce(pos, alpha, beta, 4);
+      order(pos, ms);
+      for (i = 0; i < ms.length; i++) {
+        sc = -negamax(make(pos, ms[i]), depth - 1, -beta, -alpha, ply + 1);
+        if (sc > best) best = sc;
+        if (best > alpha) alpha = best;
+        if (alpha >= beta) break;
+      }
+      return best;
+    }
+    function rootScores(pos, depth) {
+      var ms = legal(pos), out = [], i;
+      order(pos, ms);
+      for (i = 0; i < ms.length; i++) out.push({ m: ms[i], score: -negamax(make(pos, ms[i]), depth - 1, -Infinity, Infinity, 1) });
+      out.sort(function (a, b) { return b.score - a.score; });
+      return out;
+    }
+    function mateIn(pos, n) {
+      var ms = legal(pos), i, j, np, rs, ok;
+      for (i = 0; i < ms.length; i++) {
+        np = make(pos, ms[i]); rs = legal(np);
+        if (!rs.length) { if (inCheck(np)) return true; continue; }
+        if (n <= 1) continue;
+        ok = true;
+        for (j = 0; j < rs.length; j++) if (!mateIn(make(np, rs[j]), n - 1)) { ok = false; break; }
+        if (ok) return true;
+      }
+      return false;
+    }
+    function forcedMateAfter(np, k) {
+      var rs = legal(np), j;
+      if (!rs.length) return inCheck(np);
+      if (k <= 0) return false;
+      for (j = 0; j < rs.length; j++) if (!mateIn(make(np, rs[j]), k)) return false;
+      return true;
+    }
+    function san(pos, m) {
+      var v = Math.abs(pos.b[m.f]), np = make(pos, m), s = '', cap = pos.b[m.t] || m.ep;
+      if (m.ca) s = m.ca === 1 ? 'O-O' : 'O-O-O';
+      else if (v === 1) { s = (cap ? FILES.charAt(m.f & 7) + 'x' : '') + sqName(m.t) + (m.pr ? '=Q' : ''); }
+      else {
+        s = 'NBRQK'.charAt(v === 6 ? 4 : v - 2);
+        var others = legal(pos).filter(function (o) { return o.t === m.t && o.f !== m.f && Math.abs(pos.b[o.f]) === v; });
+        if (others.length) {
+          var sameFile = others.some(function (o) { return (o.f & 7) === (m.f & 7); });
+          var sameRank = others.some(function (o) { return (o.f >> 3) === (m.f >> 3); });
+          if (!sameFile) s += FILES.charAt(m.f & 7); else if (!sameRank) s += (8 - (m.f >> 3)); else s += sqName(m.f);
+        }
+        s += (cap ? 'x' : '') + sqName(m.t);
+      }
+      if (inCheck(np)) s += legal(np).length ? '+' : '#';
+      return s;
+    }
+    function findMove(pos, from, to) {
+      var ms = legal(pos), i;
+      for (i = 0; i < ms.length; i++) if (ms[i].f === from && ms[i].t === to) return ms[i];
+      return null;
+    }
+    return { START: START, MATE: MATE, sqName: sqName, sqIdx: sqIdx, fromFen: fromFen, toFen: toFen, legal: legal, make: make, inCheck: inCheck, status: status, evaluate: evaluate, rootScores: rootScores, mateIn: mateIn, forcedMateAfter: forcedMateAfter, san: san, findMove: findMove, attacked: attacked };
+  })();
+
+  // DATA-START
+  var FILES = 'abcdefgh';
+  var OPERA = [
+    ['e2','e4','e4'],['e7','e5','e5'],['g1','f3','Nf3'],['d7','d6','d6'],['d2','d4','d4'],['c8','g4','Bg4'],
+    ['d4','e5','dxe5'],['g4','f3','Bxf3'],['d1','f3','Qxf3'],['d6','e5','dxe5'],['f1','c4','Bc4'],['g8','f6','Nf6'],
+    ['f3','b3','Qb3'],['d8','e7','Qe7'],['b1','c3','Nc3'],['c7','c6','c6'],['c1','g5','Bg5'],['b7','b5','b5'],
+    ['c3','b5','Nxb5'],['c6','b5','cxb5'],['c4','b5','Bxb5+'],['b8','d7','Nbd7'],['e1','c1','O-O-O'],['a8','d8','Rd8'],
+    ['d1','d7','Rxd7'],['d8','d7','Rxd7'],['h1','d1','Rd1'],['e7','e6','Qe6'],['b5','d7','Bxd7+'],['f6','d7','Nxd7'],
+    ['b3','b8','Qb8+'],['d7','b8','Nxb8'],['d1','d8','Rd8#']
+  ];
+  var CAPTIONS = {
+    1: 'Morphy, playing White, takes the center with a pawn.',
+    11: 'The bishop aims at the f7 square.',
+    13: 'The queen threatens the b7 pawn.',
+    23: 'White castles long and brings a rook to the open d-file.',
+    31: 'A queen sacrifice that forces the knight away from d7.',
+    33: 'Checkmate. The bishop on g5 guards the rook, and the king has nowhere to go.'
+  };
+  var OPENINGS = [
+    { id: 'italian', name: 'Italian Game',
+      idea: 'White puts a bishop on c4, aiming at the f7 square, and builds a strong center. Black develops a bishop to the same kind of square.',
+      moves: [['e2','e4','e4'],['e7','e5','e5'],['g1','f3','Nf3'],['b8','c6','Nc6'],['f1','c4','Bc4'],['f8','c5','Bc5']] },
+    { id: 'ruy', name: 'Ruy Lopez',
+      idea: 'The bishop pressures the knight that guards the e5 pawn. The last move shows castling: the king hops two squares and the rook jumps over it.',
+      moves: [['e2','e4','e4'],['e7','e5','e5'],['g1','f3','Nf3'],['b8','c6','Nc6'],['f1','b5','Bb5'],['a7','a6','a6'],['b5','a4','Ba4'],['g8','f6','Nf6'],['e1','g1','O-O']] },
+    { id: 'queens', name: "Queen's Gambit",
+      idea: 'White attacks the d5 pawn with the c-pawn. Black can take it or hold the center, and here Black holds with ...e6.',
+      moves: [['d2','d4','d4'],['d7','d5','d5'],['c2','c4','c4'],['e7','e6','e6'],['b1','c3','Nc3'],['g8','f6','Nf6']] },
+    { id: 'sicilian', name: 'Sicilian Defense',
+      idea: 'Black answers 1.e4 with ...c5 to fight for the center from the side and play for an unbalanced game. This line is the Najdorf Variation.',
+      moves: [['e2','e4','e4'],['c7','c5','c5'],['g1','f3','Nf3'],['d7','d6','d6'],['d2','d4','d4'],['c5','d4','cxd4'],['f3','d4','Nxd4'],['g8','f6','Nf6'],['b1','c3','Nc3'],['a7','a6','a6']] }
+  ];
+  // DATA-END
+
+  var COACH_NAME = 'Amaan Sarwar Hussain';
+  var PHONE = '03663357296';
+
+  var ART = {
+    p: '<path d="M13 38.5C13 35 17 33 22.5 33C28 33 32 35 32 38.5Z"/><path d="M17.5 33C17.5 27 19.5 22 22.5 18C25.5 22 27.5 27 27.5 33Z"/><circle cx="22.5" cy="13" r="5.5"/>',
+    r: '<path d="M14 38.5V35L17 32V18L14 15.5V8H18.5V11H21V8H24V11H26.5V8H31V15.5L28 18V32L31 35V38.5Z"/><path class="ln" d="M17 18H28M17 32H28"/>',
+    n: '<path d="M13 38.5C13 33 15 29 19 25C16.5 25 14 26 11.5 27.5L9 24.5C9.5 20 14 14.5 18.5 12.5L19.5 7.5L23 10.5C30.5 11 35 18 35 27V38.5Z"/><circle class="dot" cx="21" cy="16.5" r="1.4"/>',
+    b: '<path d="M13 38.5C13 35 17 33 22.5 33C28 33 32 35 32 38.5Z"/><path d="M22.5 7C26 10 28.5 13 28.5 17C28.5 20 26.5 22 24.5 23V24C27 25 28 27 28 29V33H17V29C17 27 18 25 20.5 24V23C18.5 22 16.5 20 16.5 17C16.5 13 19 10 22.5 7Z"/><circle cx="22.5" cy="6" r="2.2"/><path class="ln" d="M19.5 18L25.5 12"/>',
+    q: '<path d="M12 36C12 38.5 17 39.5 22.5 39.5C28 39.5 33 38.5 33 36Z"/><path d="M12 36L9.5 15L13.5 27L16 12L19.5 27L22.5 10L25.5 27L29 12L31.5 27L35.5 15L33 36Z"/><circle cx="9.5" cy="13" r="2.2"/><circle cx="16" cy="10" r="2.2"/><circle cx="22.5" cy="8" r="2.2"/><circle cx="29" cy="10" r="2.2"/><circle cx="35.5" cy="13" r="2.2"/>',
+    k: '<path d="M22.5 13C17 13 14 17 14 21C14 24 16 26 18 27C14.5 28.5 13 31 13 33.5V36C13 38 17 39 22.5 39C28 39 32 38 32 36V33.5C32 31 30.5 28.5 27 27C29 26 31 24 31 21C31 17 28 13 22.5 13Z"/><path class="ln" d="M22.5 3V11M19 6.5H26" style="stroke-width:2.4"/><path class="ln" d="M16 32H29"/>'
+  };
+  function art(t) { return '<svg viewBox="0 0 45 45" aria-hidden="true" focusable="false">' + ART[t] + '</svg>'; }
+  var PIECES = {
+    k: { name: 'King', value: 'Priceless: if it is trapped, the game ends', text: 'Moves one square in any direction. Keep it safe, because a king that is attacked and cannot escape means checkmate.' },
+    q: { name: 'Queen', value: '9 points', text: 'Moves any number of squares in a straight line or along a diagonal. It is the strongest piece on the board.' },
+    r: { name: 'Rook', value: '5 points', text: 'Moves any number of squares along a row or a column. Rooks work best on open files.' },
+    b: { name: 'Bishop', value: '3 points', text: 'Moves any number of squares along a diagonal. Each bishop stays on one color for the whole game.' },
+    n: { name: 'Knight', value: '3 points', text: 'Jumps in an L shape: two squares in one direction and one square sideways. It is the only piece that can jump over others.' },
+    p: { name: 'Pawn', value: '1 point', text: 'Moves one square forward, or two squares from its starting row. It captures one square diagonally forward.' }
+  };
+  var SCENES = {
+    k: { sq: 'd4', enemies: ['e5', 'c3'] },
+    q: { sq: 'd4', enemies: ['d7', 'g7', 'b2'] },
+    r: { sq: 'd4', enemies: ['d7', 'b4'] },
+    b: { sq: 'd4', enemies: ['g7', 'b2'] },
+    n: { sq: 'd4', enemies: ['e6', 'c2'] },
+    p: { sq: 'e2', enemies: ['d3', 'f3'] }
+  };
+  var LEVELS = {
+    beginner: { name: 'Beginner', time: 'About 20 minutes a day',
+      openings: ['Play the Italian Game as White, and answer 1.e4 with ...e5 as Black.', 'Develop your knights and bishops, then castle, by move 8.', 'Do not move the same piece twice in the opening without a reason.'],
+      moves: ['Practice each piece above until you can name every square it can reach.', 'Learn castling, en passant and promotion.', 'Solve a few one-move checkmate puzzles each day.'] },
+    improving: { name: 'Improving', time: 'About 40 minutes a day',
+      openings: ['Build a small repertoire: one setup as White and one reply to 1.e4 and to 1.d4 as Black.', 'Learn the plan behind the first eight moves, not only the moves.', 'After each loss, find the move where you left your plan.'],
+      moves: ['Look for forks, pins and skewers in every position.', 'Calculate two or three moves ahead before you commit.', 'Learn the basic endgames: king and pawn, and rook against pawn.'] },
+    advanced: { name: 'Advanced', time: 'About an hour a day',
+      openings: ['Prepare the lines you actually face, and the pawn structures they lead to.', 'Study model games in your openings and note the typical plans.', 'Analyse your preparation yourself first, then check it against an engine.'],
+      moves: ['Practice visualising lines without moving the pieces.', 'Work on rook endgames and technique for converting an edge.', 'Review your own games first, then compare with an engine.'] }
+  };
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function xy(sq) { return { col: FILES.indexOf(sq.charAt(0)), row: 8 - Number(sq.charAt(1)) }; }
+  function setPos(node, sq) {
+    var p = xy(sq);
+    node.style.transform = 'translate(' + (p.col * 100) + '%,' + (p.row * 100) + '%)';
+  }
+  function startPosition() {
+    var back = 'rnbqkbnr', out = [];
+    for (var i = 0; i < 8; i++) {
+      out.push({ t: back.charAt(i), c: 'w', sq: FILES.charAt(i) + '1' });
+      out.push({ t: 'p', c: 'w', sq: FILES.charAt(i) + '2' });
+      out.push({ t: 'p', c: 'b', sq: FILES.charAt(i) + '7' });
+      out.push({ t: back.charAt(i), c: 'b', sq: FILES.charAt(i) + '8' });
+    }
+    return out;
+  }
+
+  /* ---------- Board ---------- */
+  function Board(root) {
+    this.root = root;
+    this.hl = el('div', 'layer');
+    this.pcs = el('div', 'layer');
+    this.hints = el('div', 'layer');
+    this.pcs.setAttribute('aria-hidden', 'true');
+    root.appendChild(this.hl);
+    root.appendChild(this.pcs);
+    root.appendChild(this.hints);
+    this.at = {};
+    this.z = 1;
+    this.instant = false;
+  }
+  Board.prototype.clear = function () {
+    this.pcs.replaceChildren();
+    this.hl.replaceChildren();
+    this.hints.replaceChildren();
+    this.at = {};
+  };
+  Board.prototype.addPiece = function (d) {
+    var node = el('div', 'piece ' + d.c);
+    node.innerHTML = art(d.t);
+    var p = { t: d.t, c: d.c, sq: d.sq, el: node };
+    setPos(node, d.sq);
+    this.pcs.appendChild(node);
+    this.at[d.sq] = p;
+    return p;
+  };
+  Board.prototype.load = function (list) {
+    for (var i = 0; i < list.length; i++) this.addPiece(list[i]);
+  };
+  Board.prototype.reset = function () {
+    this.clear();
+    this.load(startPosition());
+  };
+  Board.prototype.runInstant = function (fn) {
+    this.instant = true;
+    this.root.classList.add('instant');
+    fn();
+    void this.root.offsetWidth;
+    this.root.classList.remove('instant');
+    this.instant = false;
+  };
+  Board.prototype.capture = function (c) {
+    delete this.at[c.sq];
+    if (this.instant) { c.el.remove(); return; }
+    c.el.classList.add('gone');
+    setTimeout(function () { c.el.remove(); }, 600);
+  };
+  Board.prototype.mark = function (from, to) {
+    this.hl.replaceChildren();
+    var a = el('div', 'sq'), b = el('div', 'sq');
+    setPos(a, from); setPos(b, to);
+    this.hl.appendChild(a); this.hl.appendChild(b);
+  };
+  Board.prototype.move = function (from, to) {
+    var p = this.at[from];
+    if (!p) return;
+    var target = this.at[to];
+    if (target) {
+      this.capture(target);
+    } else if (p.t === 'p' && from.charAt(0) !== to.charAt(0)) {
+      var ep = this.at[to.charAt(0) + from.charAt(1)];
+      if (ep) this.capture(ep);
+    }
+    delete this.at[from];
+    this.at[to] = p;
+    p.sq = to;
+    p.el.style.zIndex = String(++this.z);
+    setPos(p.el, to);
+    this.mark(from, to);
+    if (p.t === 'k' && Math.abs(FILES.indexOf(from.charAt(0)) - FILES.indexOf(to.charAt(0))) === 2) {
+      var rank = from.charAt(1);
+      var long = to.charAt(0) < from.charAt(0);
+      this.move((long ? 'a' : 'h') + rank, (long ? 'd' : 'f') + rank);
+      this.mark(from, to);
+    }
+  };
+  Board.prototype.setHints = function (items, onPick) {
+    this.hints.replaceChildren();
+    var self = this;
+    items.forEach(function (it) {
+      var b = el('button', 'hint' + (it.cap ? ' cap' : ''));
+      b.type = 'button';
+      b.setAttribute('aria-label', (it.cap ? 'Capture on ' : 'Move to ') + it.sq);
+      setPos(b, it.sq);
+      b.addEventListener('click', function () { onPick(it.sq); });
+      self.hints.appendChild(b);
+    });
+  };
+
+  /* ---------- Move player (video-style playback) ---------- */
+  function Player(board, moves, opts) {
+    this.board = board;
+    this.moves = moves;
+    this.opts = opts || {};
+    this.idx = 0;
+    this.playing = false;
+    this.t = null;
+    this.rebuild(0);
+  }
+  Player.prototype.update = function () { if (this.opts.onUpdate) this.opts.onUpdate(this); };
+  Player.prototype.setMoves = function (moves) {
+    this.pause();
+    this.moves = moves;
+    this.rebuild(0);
+  };
+  Player.prototype.rebuild = function (n) {
+    var self = this;
+    this.board.runInstant(function () {
+      self.board.reset();
+      for (var i = 0; i < n; i++) self.board.move(self.moves[i][0], self.moves[i][1]);
+    });
+    this.idx = n;
+    this.update();
+  };
+  Player.prototype.next = function () {
+    if (this.idx >= this.moves.length) return;
+    var m = this.moves[this.idx];
+    this.board.move(m[0], m[1]);
+    this.idx++;
+    if (this.idx >= this.moves.length && !this.opts.loop) this.playing = false;
+    this.update();
+  };
+  Player.prototype.prev = function () { if (this.idx > 0) { this.pause(); this.rebuild(this.idx - 1); } };
+  Player.prototype.jump = function (n) { this.pause(); this.rebuild(n); };
+  Player.prototype.pause = function () { this.playing = false; clearTimeout(this.t); this.update(); };
+  Player.prototype.play = function () {
+    if (this.idx >= this.moves.length) this.rebuild(0);
+    this.playing = true;
+    this.schedule();
+    this.update();
+  };
+  Player.prototype.toggle = function () { if (this.playing) this.pause(); else this.play(); };
+  Player.prototype.schedule = function () {
+    var self = this;
+    clearTimeout(this.t);
+    if (!this.playing) return;
+    var atEnd = this.idx >= this.moves.length;
+    this.t = setTimeout(function () {
+      if (self.idx >= self.moves.length) {
+        if (self.opts.loop) { self.rebuild(0); self.schedule(); }
+        return;
+      }
+      self.next();
+      self.schedule();
+    }, atEnd ? (this.opts.endPause || 4000) : (this.opts.delay || 1000));
+  };
+
+  function buildList(container, moves, onPick) {
+    container.replaceChildren();
+    var btns = [];
+    moves.forEach(function (m, i) {
+      if (i % 2 === 0) container.appendChild(el('span', 'no', (i / 2 + 1) + '.'));
+      var b = el('button', 'mv', m[2]);
+      b.type = 'button';
+      b.addEventListener('click', function () { onPick(i + 1); });
+      container.appendChild(b);
+      btns.push(b);
+    });
+    return btns;
+  }
+  function markList(container, btns, idx) {
+    btns.forEach(function (b, i) {
+      var on = i === idx - 1;
+      b.classList.toggle('on', on);
+      if (on) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+    });
+    var a = btns[idx - 1];
+    container.scrollTop = a ? Math.max(0, a.offsetTop - container.clientHeight / 2) : 0;
+  }
+  function moveLabel(n, san) {
+    var k = Math.ceil(n / 2);
+    return n % 2 ? k + '. ' + san : k + '... ' + san;
+  }
+
+  /* ---------- Hero video ---------- */
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var heroBtns = buildList($('heroList'), OPERA, function (n) { hero.jump(n); });
+  var hero = new Player(new Board($('heroBoard')), OPERA, {
+    delay: 1100, endPause: 4500, loop: true,
+    onUpdate: function (p) {
+      if (typeof hero === 'undefined') return;
+      var n = p.idx;
+      $('heroMove').textContent = n ? moveLabel(n, OPERA[n - 1][2]) : 'Start position';
+      $('heroText').textContent = CAPTIONS[n] || (n ? (n % 2 ? 'Black to move.' : 'White to move.') : 'Press play or drag the slider to step through the game.');
+      $('heroScrub').value = n;
+      $('heroCount').textContent = n + ' / ' + OPERA.length;
+      $('heroPlay').textContent = p.playing ? 'Pause' : 'Play';
+      markList($('heroList'), heroBtns, n);
+    }
+  });
+  $('heroPlay').addEventListener('click', function () { hero.toggle(); });
+  $('heroRestart').addEventListener('click', function () { hero.rebuild(0); hero.play(); });
+  $('heroScrub').addEventListener('input', function (e) { hero.jump(Number(e.target.value)); });
+  if (reduced) { hero.rebuild(OPERA.length); } else { hero.update(); hero.play(); }
+
+  /* ---------- Level and plans ---------- */
+  var level = 'beginner';
+  function fillList(ul, items) {
+    ul.replaceChildren();
+    items.forEach(function (t) { ul.appendChild(el('li', '', t)); });
+  }
+  function renderPlans() {
+    var L = LEVELS[level];
+    var label = 'Plan for ' + L.name + ' · ' + L.time;
+    $('planOpenLabel').textContent = label;
+    $('planMoveLabel').textContent = label;
+    fillList($('planOpen'), L.openings);
+    fillList($('planMove'), L.moves);
+    Array.prototype.forEach.call($('levelTabs').children, function (b) {
+      b.setAttribute('aria-pressed', b.dataset.level === level ? 'true' : 'false');
+    });
+  }
+  Object.keys(LEVELS).forEach(function (key) {
+    var b = el('button', 'tab', LEVELS[key].name);
+    b.type = 'button';
+    b.dataset.level = key;
+    b.addEventListener('click', function () { level = key; renderPlans(); });
+    $('levelTabs').appendChild(b);
+  });
+  renderPlans();
+
+  /* ---------- Opening trainer ---------- */
+  var openIdx = 0, openBtns = [];
+  var openPlayer = new Player(new Board($('openBoard')), OPENINGS[0].moves, {
+    delay: 1000,
+    onUpdate: function (p) {
+      if (typeof openPlayer === 'undefined') return;
+      var n = p.idx, len = p.moves.length;
+      $('openCount').textContent = n + ' / ' + len;
+      $('openPrev').disabled = n === 0;
+      $('openNext').disabled = n === len;
+      $('openAuto').textContent = p.playing ? 'Pause' : 'Auto-play';
+      markList($('openList'), openBtns, n);
+    }
+  });
+  function showOpening(i) {
+    openIdx = i;
+    var op = OPENINGS[i];
+    $('openName').textContent = op.name;
+    $('openIdea').textContent = op.idea;
+    openBtns = buildList($('openList'), op.moves, function (n) { openPlayer.jump(n); });
+    openPlayer.setMoves(op.moves);
+    Array.prototype.forEach.call($('openTabs').children, function (b, k) {
+      b.setAttribute('aria-pressed', k === i ? 'true' : 'false');
+    });
+  }
+  OPENINGS.forEach(function (op, i) {
+    var b = el('button', 'tab', op.name);
+    b.type = 'button';
+    b.addEventListener('click', function () { showOpening(i); });
+    $('openTabs').appendChild(b);
+  });
+  $('openPrev').addEventListener('click', function () { openPlayer.prev(); });
+  $('openNext').addEventListener('click', function () { openPlayer.pause(); openPlayer.next(); });
+  $('openAuto').addEventListener('click', function () { openPlayer.toggle(); });
+  $('openReset').addEventListener('click', function () { openPlayer.pause(); openPlayer.rebuild(0); });
+  showOpening(0);
+
+  /* ---------- Piece trainer ---------- */
+  var trainer = { type: 'n', sq: 'd4', enemies: {}, total: 0 };
+  var moveBoard = new Board($('moveBoard'));
+
+  function legal(type, sq, enemies) {
+    var f = FILES.indexOf(sq.charAt(0)), r = Number(sq.charAt(1)), out = [];
+    function inside(a, b) { return a >= 0 && a < 8 && b >= 1 && b <= 8; }
+    function name(a, b) { return FILES.charAt(a) + b; }
+    function add(a, b) {
+      if (!inside(a, b)) return false;
+      var s = name(a, b);
+      if (enemies[s]) { out.push({ sq: s, cap: true }); return false; }
+      out.push({ sq: s, cap: false });
+      return true;
+    }
+    var i, d, k;
+    if (type === 'k') {
+      for (i = -1; i <= 1; i++) for (k = -1; k <= 1; k++) if (i || k) add(f + i, r + k);
+    } else if (type === 'n') {
+      [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]].forEach(function (m) { add(f + m[0], r + m[1]); });
+    } else if (type === 'p') {
+      if (inside(f, r + 1) && !enemies[name(f, r + 1)]) {
+        out.push({ sq: name(f, r + 1), cap: false });
+        if (r === 2 && !enemies[name(f, r + 2)]) out.push({ sq: name(f, r + 2), cap: false });
+      }
+      [-1, 1].forEach(function (dx) {
+        if (inside(f + dx, r + 1) && enemies[name(f + dx, r + 1)]) out.push({ sq: name(f + dx, r + 1), cap: true });
+      });
+    } else {
+      var dirs = [];
+      if (type === 'r' || type === 'q') dirs = dirs.concat([[1, 0], [-1, 0], [0, 1], [0, -1]]);
+      if (type === 'b' || type === 'q') dirs = dirs.concat([[1, 1], [1, -1], [-1, 1], [-1, -1]]);
+      dirs.forEach(function (dir) {
+        for (d = 1; d < 8; d++) { if (!add(f + dir[0] * d, r + dir[1] * d)) break; }
+      });
+    }
+    return out;
+  }
+  function trainerStatus(extra) {
+    var left = Object.keys(trainer.enemies).length;
+    var msg = 'Pawns captured: ' + (trainer.total - left) + ' of ' + trainer.total + '.';
+    $('moveStatus').textContent = extra ? extra + ' ' + msg : msg;
+  }
+  function trainerHints() {
+    var items = legal(trainer.type, trainer.sq, trainer.enemies);
+    moveBoard.setHints(items, pick);
+    return items.length;
+  }
+  function pick(to) {
+    var from = trainer.sq;
+    var captured = !!trainer.enemies[to];
+    delete trainer.enemies[to];
+    moveBoard.move(from, to);
+    trainer.sq = to;
+    var extra = '';
+    if (trainer.type === 'p' && to.charAt(1) === '8') {
+      extra = 'Promotion! The pawn reached the last row and can become a queen.';
+    } else if (captured) {
+      extra = 'Captured.';
+    }
+    var count = trainerHints();
+    if (!count && !extra) extra = 'No moves left from here. Press Reset piece.';
+    trainerStatus(extra);
+  }
+  function showPiece(type) {
+    var info = PIECES[type], scene = SCENES[type];
+    trainer.type = type;
+    trainer.sq = scene.sq;
+    trainer.enemies = {};
+    scene.enemies.forEach(function (s) { trainer.enemies[s] = true; });
+    trainer.total = scene.enemies.length;
+    moveBoard.clear();
+    moveBoard.addPiece({ t: type, c: 'w', sq: scene.sq });
+    scene.enemies.forEach(function (s) { moveBoard.addPiece({ t: 'p', c: 'b', sq: s }); });
+    trainerHints();
+    $('pieceName').textContent = info.name;
+    $('pieceText').textContent = info.text;
+    $('pieceValue').textContent = info.value;
+    trainerStatus('Click a glowing dot to move.');
+    Array.prototype.forEach.call($('pieceTabs').children, function (b) {
+      b.setAttribute('aria-pressed', b.dataset.piece === type ? 'true' : 'false');
+    });
+  }
+  Object.keys(PIECES).forEach(function (type) {
+    var b = el('button', 'tab');
+    b.type = 'button';
+    b.dataset.piece = type;
+    var gl = el('span', 'g');
+    gl.innerHTML = art(type);
+    b.appendChild(gl);
+    b.appendChild(document.createTextNode(PIECES[type].name));
+    b.addEventListener('click', function () { showPiece(type); });
+    $('pieceTabs').appendChild(b);
+  });
+  $('moveReset').addEventListener('click', function () { showPiece(trainer.type); });
+  showPiece('n');
+
+  /* ---------- Contact ---------- */
+  Array.prototype.forEach.call(document.querySelectorAll('.coach-name, .coach-name-inline'), function (n) { n.textContent = COACH_NAME; });
+  $('phoneText').textContent = PHONE;
+  $('callLink').setAttribute('href', 'tel:' + PHONE);
+  function selectPhone() {
+    try {
+      var r = document.createRange();
+      r.selectNodeContents($('phoneText'));
+      var s = window.getSelection();
+      s.removeAllRanges();
+      s.addRange(r);
+    } catch (e) { /* selection is optional */ }
+  }
+  $('copyPhone').addEventListener('click', function () {
+    var note = $('copyNote');
+    function fallback() { selectPhone(); note.textContent = 'The number is selected. Press copy on your keyboard or menu.'; }
+    try {
+      navigator.clipboard.writeText(PHONE).then(function () { note.textContent = 'Number copied.'; }, fallback);
+    } catch (e) { fallback(); }
+  });
+
+  /* ---------- MeowChess: board helpers ---------- */
+  var E = Chess, LET = 'pnbrqk';
+  var NAMES = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
+  Board.prototype.setPosition = function (pos) {
+    this.clear();
+    for (var s = 0; s < 64; s++) { var v = pos.b[s]; if (v) this.addPiece({ t: LET.charAt(Math.abs(v) - 1), c: v > 0 ? 'w' : 'b', sq: E.sqName(s) }); }
+  };
+  Board.prototype.promote = function (sq, t) { var p = this.at[sq]; if (p) { p.t = t; p.el.innerHTML = art(t); } };
+  Board.prototype.markOne = function (sq) { this.hl.replaceChildren(); var a = el('div', 'sq'); setPos(a, sq); this.hl.appendChild(a); };
+  Board.prototype.applyMove = function (m) { var f = E.sqName(m.f), t = E.sqName(m.t); this.move(f, t); if (m.pr) this.promote(t, 'q'); };
+  function squareAt(board, e) {
+    var r = board.root.getBoundingClientRect(), c = Math.floor((e.clientX - r.left) / r.width * 8), w = Math.floor((e.clientY - r.top) / r.height * 8);
+    return (c < 0 || c > 7 || w < 0 || w > 7) ? -1 : w * 8 + c;
+  }
+  function addCoords(root) {
+    var l = el('div', 'layer coords'), i, n;
+    for (i = 0; i < 8; i++) {
+      n = el('i', 'cl ' + (i % 2 === 0 ? 'g' : 'w'), String(8 - i));
+      n.style.left = '0.7cqw'; n.style.top = (i * 12.5) + '%'; n.style.marginTop = '0.4cqw';
+      l.appendChild(n);
+      n = el('i', 'cl ' + (i % 2 === 1 ? 'g' : 'w'), FILES.charAt(i));
+      n.style.left = ((i + 1) * 12.5) + '%'; n.style.top = '100%'; n.style.transform = 'translate(-100%,-100%)'; n.style.marginLeft = '-0.7cqw'; n.style.marginTop = '-0.4cqw';
+      l.appendChild(n);
+    }
+    root.appendChild(l);
+  }
+  function Input(board, o) {
+    var sel = -1;
+    function clear() { sel = -1; board.setHints([], function () {}); }
+    function show(s) {
+      var pos = o.pos(), ms = E.legal(pos).filter(function (m) { return m.f === s; });
+      board.markOne(E.sqName(s));
+      board.setHints(ms.map(function (m) { return { sq: E.sqName(m.t), cap: !!(pos.b[m.t] || m.ep) }; }), function (sq) {
+        var m = E.findMove(o.pos(), s, E.sqIdx(sq)); clear(); if (m) o.onMove(m);
+      });
+    }
+    board.root.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('.hint')) return;
+      if (!o.canMove()) return;
+      var s = squareAt(board, e); if (s < 0) return;
+      var pos = o.pos(), v = pos.b[s];
+      if (v && (v > 0) === (pos.turn > 0)) { if (sel === s) { clear(); board.hl.replaceChildren(); } else { sel = s; show(s); } }
+      else { clear(); }
+    });
+    return { clear: clear };
+  }
+  function evalText(cp) {
+    if (Math.abs(cp) > E.MATE / 2) return cp > 0 ? 'mate for you' : 'mate for MeowBot';
+    return (cp > 0 ? '+' : '') + (cp / 100).toFixed(1);
+  }
+  function explain(p, m) {
+    var v = Math.abs(p.b[m.f]), np = E.make(p, m), parts = [], cap = Math.abs(p.b[m.t]) || (m.ep ? 1 : 0);
+    if (E.status(np).result === 'mate') return 'It checkmates the king.';
+    if (m.ca) return 'It castles to tuck your king away and bring a rook into play.';
+    if (m.pr) parts.push('promotes the pawn to a queen');
+    if (cap) parts.push('captures a ' + NAMES[cap]);
+    if (E.inCheck(np)) parts.push('gives check');
+    if (!parts.length && p.full <= 12 && (v === 2 || v === 3)) parts.push('develops a ' + NAMES[v] + ' toward the center');
+    if (!parts.length && p.full <= 12 && v === 1 && (m.t & 7) >= 2 && (m.t & 7) <= 5) parts.push('fights for the center');
+    return parts.length ? 'It ' + parts.join(' and ') + '.' : 'It improves the position of your ' + NAMES[v] + '.';
+  }
+  function say(box, title, body, cls) {
+    box.replaceChildren();
+    var t = el('b', cls || '', title); box.appendChild(t);
+    if (body) box.appendChild(document.createTextNode(' ' + body));
+  }
+
+  /* ---------- Play against MeowBot with a coach ---------- */
+  var Play = (function () {
+    var board = new Board($('playBoard')), pos, hist = [], busy = false, over = false, stage = 0, who = { name: 'Guest', rating: null };
+    var input = Input(board, { pos: function () { return pos; }, canMove: function () { return !busy && !over && pos.turn === 1; }, onMove: humanMove });
+    var box = $('coachBox');
+    function rating() { return Number($('botRating').value); }
+    function setStatus(t) { $('playStatus').textContent = t; }
+    function names() {
+      $('vsYou').textContent = who.name + ' (White)'; $('vsYouR').textContent = who.rating ? String(who.rating) : 'Guest';
+      $('vsBotR').textContent = String(rating());
+    }
+    function renderList() {
+      var c = $('playList'); c.replaceChildren();
+      hist.forEach(function (h, i) { if (i % 2 === 0) c.appendChild(el('span', 'no', (i / 2 + 1) + '.')); c.appendChild(el('span', 'mv', h.san)); });
+      c.scrollTop = c.scrollHeight;
+    }
+    function endText(st) {
+      if (st.result === 'mate') return st.loser === 1 ? 'Checkmate. MeowBot wins this one.' : 'Checkmate. You win!';
+      if (st.result === 'stalemate') return 'Stalemate. The game is a draw.';
+      return 'The game is a draw.';
+    }
+    function after() {
+      renderList();
+      var st = E.status(pos);
+      if (st.over) { over = true; setStatus(endText(st)); }
+      else setStatus(pos.turn === 1 ? (E.inCheck(pos) ? 'Check! Your move.' : 'Your move.') : 'MeowBot is thinking...');
+    }
+    function botPick(p, r) {
+      var ms = E.legal(p), depth = r < 700 ? 1 : r < 1000 ? 2 : 3;
+      if (Math.random() < Math.max(0, (900 - r) / 1500)) return ms[Math.floor(Math.random() * ms.length)];
+      var sc = E.rootScores(p, depth), noise = Math.max(0, (1500 - r) / 8), best = null, bv = -Infinity, i, v;
+      for (i = 0; i < sc.length; i++) { v = sc[i].score + (Math.random() - 0.5) * 2 * noise; if (v > bv) { bv = v; best = sc[i].m; } }
+      return best;
+    }
+    function botTurn() {
+      var m = botPick(pos, rating());
+      hist.push({ pos: pos, san: E.san(pos, m), side: -1 });
+      pos = E.make(pos, m); board.applyMove(m); busy = false; after();
+    }
+    function coachCheck(before, m) {
+      var sc = E.rootScores(before, 3), mine = null, i;
+      for (i = 0; i < sc.length; i++) if (sc[i].m.f === m.f && sc[i].m.t === m.t) { mine = sc[i]; break; }
+      var best = sc[0], d = mine ? best.score - mine.score : 0, san = E.san(before, best.m);
+      if (d <= 15) say(box, 'Best move!', 'That is what the coach would play too. Evaluation ' + evalText(best.score) + '.', 'good');
+      else if (d <= 50) say(box, 'Good move.', 'The coach slightly prefers ' + san + ' (' + evalText(best.score) + ').', 'good');
+      else if (d <= 120) say(box, 'Inaccuracy.', 'Better was ' + san + ' (' + evalText(best.score) + '). ' + explain(before, best.m), 'warn');
+      else if (d <= 300) say(box, 'Mistake.', 'Better was ' + san + ' (' + evalText(best.score) + '). ' + explain(before, best.m) + ' Try Undo and play it.', 'bad');
+      else say(box, 'Blunder.', 'Better was ' + san + ' (' + evalText(best.score) + '). ' + explain(before, best.m) + ' Try Undo and play it.', 'bad');
+    }
+    function humanMove(m) {
+      var before = pos;
+      hist.push({ pos: pos, san: E.san(pos, m), side: 1 });
+      pos = E.make(pos, m); board.applyMove(m); stage = 0; input.clear(); after();
+      var coachOn = $('coachOn').checked;
+      if (over) { if (coachOn) setTimeout(function () { coachCheck(before, m); }, 30); return; }
+      busy = true;
+      setTimeout(function () { if (coachOn) coachCheck(before, m); setTimeout(botTurn, 300); }, 30);
+    }
+    function newGame() {
+      pos = E.fromFen(E.START); hist = []; busy = false; over = false; stage = 0;
+      board.setPosition(pos); input.clear(); board.hl.replaceChildren(); names(); renderList();
+      say(box, 'Coach ready.', 'Use Hint for a nudge, or Best moves to see the top three moves and why they are good.');
+      setStatus('You play White. Click a piece, then a glowing dot.');
+    }
+    function undo() {
+      if (busy || !hist.length) return;
+      var e = hist.pop();
+      if (e.side === -1 && hist.length) e = hist.pop();
+      pos = e.pos; over = false; stage = 0; board.setPosition(pos); input.clear(); board.hl.replaceChildren(); renderList();
+      say(box, 'Move undone.', 'Your move.'); setStatus('Your move.');
+    }
+    function guard() { return !busy && !over && pos.turn === 1; }
+    function hint() {
+      if (!guard()) return;
+      var best = E.rootScores(pos, 3)[0].m;
+      if (stage === 0) { board.markOne(E.sqName(best.f)); stage = 1; say(box, 'Hint.', 'Look at the highlighted piece. Press Hint again to see where it goes.'); }
+      else { board.mark(E.sqName(best.f), E.sqName(best.t)); say(box, 'Hint.', 'Move ' + E.san(pos, best) + '. ' + explain(pos, best)); }
+    }
+    function bestMoves() {
+      if (!guard()) return;
+      say(box, 'Thinking...', '');
+      setTimeout(function () {
+        var sc = E.rootScores(pos, 3).slice(0, 3);
+        box.replaceChildren(el('b', '', 'Best moves'));
+        sc.forEach(function (x, i) {
+          var row = el('div', 'cand'); row.appendChild(el('b', '', (i + 1) + '. ' + E.san(pos, x.m)));
+          row.appendChild(document.createTextNode('  ' + evalText(x.score) + '  ' + explain(pos, x.m)));
+          box.appendChild(row);
+        });
+        board.mark(E.sqName(sc[0].m.f), E.sqName(sc[0].m.t));
+      }, 30);
+    }
+    $('newGame').addEventListener('click', newGame);
+    $('undoBtn').addEventListener('click', undo);
+    $('hintBtn').addEventListener('click', hint);
+    $('bestBtn').addEventListener('click', bestMoves);
+    $('botRating').addEventListener('change', names);
+    newGame();
+    return { setWho: function (w) { who = w; names(); } };
+  })();
+
+  /* ---------- Account, guest and demo OTP ---------- */
+  var LOGO = {
+    queen: '<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><path d="M12 46L8 20l12 12 4-18 8 16 8-16 4 18 12-12-4 26z" fill="#34d9ff" stroke="#04202a" stroke-width="2.5" stroke-linejoin="round"/><path d="M12 46h40v6q-20 6-40 0z" fill="#34d9ff" stroke="#04202a" stroke-width="2.5" stroke-linejoin="round"/><g fill="#34d9ff" stroke="#04202a" stroke-width="2"><circle cx="8" cy="18" r="3"/><circle cx="24" cy="12" r="3"/><circle cx="40" cy="12" r="3"/><circle cx="56" cy="18" r="3"/></g></svg>',
+    cat: '<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><g stroke="#0b1220" stroke-width="2.5" stroke-linejoin="round"><path d="M10 32L13 8l13 12z" fill="#e8eef8"/><path d="M54 32L51 8 38 20z" fill="#e8eef8"/><ellipse cx="32" cy="40" rx="22" ry="18" fill="#e8eef8"/></g><path d="M14 25l1.5-12L22 19z" fill="#ffb3c6"/><path d="M50 25l-1.5-12L42 19z" fill="#ffb3c6"/><path d="M20 27l1-13 6 6 5-10 5 10 6-6 1 13z" fill="#ffb347" stroke="#0b1220" stroke-width="2.2" stroke-linejoin="round"/><g fill="#ffb347" stroke="#0b1220" stroke-width="1.6"><circle cx="21" cy="12.5" r="2.4"/><circle cx="32" cy="8" r="2.4"/><circle cx="43" cy="12.5" r="2.4"/></g><g fill="#34d9ff" stroke="#0b1220" stroke-width="1.5"><ellipse cx="24" cy="38" rx="3.6" ry="4.4"/><ellipse cx="40" cy="38" rx="3.6" ry="4.4"/></g><g fill="#0b1220"><rect x="23.2" y="34.5" width="1.6" height="7" rx=".8"/><rect x="39.2" y="34.5" width="1.6" height="7" rx=".8"/></g><path d="M29.5 44h5L32 47z" fill="#ff7aa2"/><path d="M32 47q0 4-4 4M32 47q0 4 4 4M20 45L8 43M20 48L9 51M44 45l12-2M44 48l11 3" stroke="#0b1220" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>'
+  };
+  var Account = (function () {
+    var KEY = 'meowchess.account', cur = { name: 'Guest', rating: null, guest: true }, otp = '', draft = null;
+    function read() { try { var s = localStorage.getItem(KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+    function write(a) { try { localStorage.setItem(KEY, JSON.stringify(a)); } catch (e) { /* storage is optional */ } }
+    function pane(id) { ['gChoose', 'gForm', 'gOtp'].forEach(function (p) { $(p).hidden = p !== id; }); }
+    function logo(kind) {
+      $('appLogo').innerHTML = LOGO[kind];
+      try {
+        var link = document.querySelector('link[rel~="icon"]');
+        if (!link) { link = document.createElement('link'); link.rel = 'icon'; document.head.appendChild(link); }
+        link.href = 'data:image/svg+xml,' + encodeURIComponent(LOGO[kind]);
+      } catch (e) { /* icon is optional */ }
+    }
+    function apply() {
+      $('whoName').textContent = cur.name; $('whoRating').textContent = cur.rating ? String(cur.rating) : '';
+      logo(cur.guest ? 'queen' : 'cat'); Play.setWho(cur);
+    }
+    function open() {
+      var saved = read();
+      $('gContinue').hidden = !saved;
+      if (saved) $('gContinue').textContent = 'Continue as ' + saved.name;
+      $('gate').hidden = false; pane('gChoose');
+    }
+    function close() { $('gate').hidden = true; }
+    $('whoBtn').addEventListener('click', open);
+    $('gGuest').addEventListener('click', function () { cur = { name: 'Guest', rating: null, guest: true }; apply(); close(); });
+    $('gContinue').addEventListener('click', function () { var s = read(); if (s) { cur = { name: s.name, rating: s.rating, guest: false }; apply(); } close(); });
+    $('gAdd').addEventListener('click', function () { $('fErr').textContent = ''; pane('gForm'); $('fName').focus(); });
+    $('fBack').addEventListener('click', function () { pane('gChoose'); });
+    function sendCode() {
+      otp = String(Math.floor(100000 + Math.random() * 900000));
+      $('otpCode').textContent = otp; $('oIn').value = ''; $('oErr').textContent = '';
+    }
+    $('gForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var name = $('fName').value.trim(), rating = Math.round(Number($('fRating').value)), phone = $('fPhone').value.replace(/[\s()+-]/g, '');
+      if (!name) { $('fErr').textContent = 'Enter your name.'; return; }
+      if (!(rating >= 100 && rating <= 3000)) { $('fErr').textContent = 'Enter a rating between 100 and 3000.'; return; }
+      if (!/^\d{7,15}$/.test(phone)) { $('fErr').textContent = 'Enter a phone number with 7 to 15 digits.'; return; }
+      draft = { name: name.slice(0, 30), rating: rating, phone: phone };
+      sendCode(); pane('gOtp'); $('oIn').focus();
+    });
+    $('oResend').addEventListener('click', sendCode);
+    $('oBack').addEventListener('click', function () { pane('gForm'); });
+    $('gOtp').addEventListener('submit', function (e) {
+      e.preventDefault();
+      if ($('oIn').value.trim() !== otp) { $('oErr').textContent = 'That code does not match. Check the demo code above.'; return; }
+      cur = { name: draft.name, rating: draft.rating, guest: false }; write(draft); apply(); close();
+    });
+    var saved = read();
+    if (saved) { cur = { name: saved.name, rating: saved.rating, guest: false }; apply(); close(); }
+    else { apply(); open(); }
+  })();
+  /* ---------- Puzzles (every position is checked by the engine) ---------- */
+  var PUZZLES = [
+    { fen: 'r1b1r2k/pppp1Qpp/1n1b4/5P2/8/PB1PB3/1q3PPP/R4RK1 w - - 1 19', san: ['Qxe8+', 'Bf8', 'Qxf8#'], sol: ['f7e8', 'd6f8', 'e8f8'] },
+    { fen: '4k3/Q4pp1/7p/5P2/p7/P1K5/2P3PP/7R w - - 0 41', san: ['Rb1', 'Kd8', 'Rb8#'], sol: ['h1b1', 'e8d8', 'b1b8'] },
+    { fen: '6kr/p3r1pp/2pNp3/4B1q1/3P4/1Q3P2/1PP4P/1K1R4 w - - 3 38', san: ['Qb8+', 'Re8', 'Qxe8#'], sol: ['b3b8', 'e7e8', 'b8e8'] },
+    { fen: 'Q7/5p1k/5Ppp/3K4/p7/P7/2P3PP/7R w - - 3 45', san: ['Qf8', 'g5', 'Qg7#'], sol: ['a8f8', 'g6g5', 'f8g7'] },
+    { fen: '2k2r2/p1p1b3/4P3/1Q1B4/1p2N3/4R3/PP4PP/4R1K1 w - - 5 36', san: ['Qb7+', 'Kd8', 'Qb8#'], sol: ['b5b7', 'c8d8', 'b7b8'] },
+    { fen: '8/ppq2R1p/2p5/3k4/3Pp3/bP2P1Q1/P1P3PP/1K1R4 w - - 7 39', san: ['Rxc7', 'a6', 'Qe5#'], sol: ['f7c7', 'a7a6', 'g3e5'] },
+    { fen: 'kq3Q2/pp3RB1/4p2p/3p4/3P4/P7/1PP5/1K1R4 w - - 1 32', san: ['Be5', 'Qxf8', 'Rxf8#'], sol: ['g7e5', 'b8f8', 'f7f8'] },
+    { fen: '3Q4/2R1P1pp/7k/8/3NP3/8/PP4PP/5RK1 w - - 5 43', san: ['e8=Q', 'g6', 'Qh4#'], sol: ['e7e8', 'g7g6', 'd8h4'] }
+  ];
+  var Puz = (function () {
+    var board = new Board($('puzzleBoard')), cur = 0, pos, step = 0, hist = [], stage = 0, busy = false, done = false, solved = {}, box = $('puzSay');
+    var input = Input(board, { pos: function () { return pos; }, canMove: function () { return !busy && !done && (step === 0 || step === 2); }, onMove: onMove });
+    function finish(m, np) {
+      pos = np; board.applyMove(m); step = 3; done = true; solved[cur] = true;
+      $('puzzleTabs').children[cur].classList.add('done'); say(box, 'Solved!', 'That is checkmate. Press Next puzzle for another one.', 'good');
+    }
+    function onMove(m) {
+      var np = E.make(pos, m), p = PUZZLES[cur];
+      if (step === 0) {
+        if (E.status(np).result === 'mate') { hist.push({ pos: pos, step: 0 }); finish(m, np); return; }
+        if (!E.forcedMateAfter(np, 1)) { say(box, 'Not quite.', 'That move does not force mate in two. Try again, or use Hint.', 'bad'); return; }
+        hist.push({ pos: pos, step: 0 }); pos = np; board.applyMove(m); stage = 0; step = 1; busy = true;
+        var reply = null;
+        if (p.sol[0] === E.sqName(m.f) + E.sqName(m.t)) reply = E.findMove(pos, E.sqIdx(p.sol[1].slice(0, 2)), E.sqIdx(p.sol[1].slice(2, 4)));
+        if (!reply) reply = E.legal(pos)[0];
+        setTimeout(function () { board.applyMove(reply); pos = E.make(pos, reply); step = 2; busy = false; say(box, 'Good move!', 'Black has replied. Now deliver checkmate.', 'good'); }, 750);
+      } else {
+        if (E.status(np).result !== 'mate') { say(box, 'Not checkmate.', 'Look for a move that attacks the king with no escape.', 'bad'); return; }
+        hist.push({ pos: pos, step: 2 }); finish(m, np);
+      }
+    }
+    function load(i) {
+      cur = i; pos = E.fromFen(PUZZLES[i].fen); step = 0; hist = []; stage = 0; busy = false; done = false;
+      board.setPosition(pos); input.clear(); board.hl.replaceChildren();
+      $('puzTitle').textContent = 'Puzzle ' + (i + 1) + ' of ' + PUZZLES.length;
+      $('puzSolution').textContent = '';
+      say(box, 'White to move.', 'Find the checkmate in two moves. Click a piece, then a glowing dot.');
+      Array.prototype.forEach.call($('puzzleTabs').children, function (b, k) { b.setAttribute('aria-pressed', k === i ? 'true' : 'false'); });
+    }
+    function mateMove() { return E.legal(pos).filter(function (m) { return E.status(E.make(pos, m)).result === 'mate'; })[0]; }
+    $('puzHint').addEventListener('click', function () {
+      if (busy || done) return;
+      var m = step === 0 ? E.findMove(pos, E.sqIdx(PUZZLES[cur].sol[0].slice(0, 2)), E.sqIdx(PUZZLES[cur].sol[0].slice(2, 4))) : mateMove();
+      if (!m) return;
+      if (stage === 0) { board.markOne(E.sqName(m.f)); stage = 1; say(box, 'Hint.', 'Move the highlighted piece. Press Hint again to see where it goes.'); }
+      else { board.mark(E.sqName(m.f), E.sqName(m.t)); say(box, 'Hint.', 'Play ' + E.san(pos, m) + '.'); }
+    });
+    $('puzUndo').addEventListener('click', function () {
+      if (busy || !hist.length) return;
+      var e = hist.pop(); pos = e.pos; step = e.step; done = false; stage = 0; board.setPosition(pos); input.clear(); board.hl.replaceChildren();
+      say(box, 'Move taken back.', 'Try again.');
+    });
+    $('puzShow').addEventListener('click', function () { var s = PUZZLES[cur].san; $('puzSolution').textContent = 'Solution: 1. ' + s[0] + ' ' + s[1] + ' 2. ' + s[2]; });
+    $('puzNext').addEventListener('click', function () { load((cur + 1) % PUZZLES.length); });
+    PUZZLES.forEach(function (p, i) {
+      var b = el('button', 'tab', String(i + 1)); b.type = 'button'; b.setAttribute('aria-label', 'Puzzle ' + (i + 1));
+      b.addEventListener('click', function () { load(i); }); $('puzzleTabs').appendChild(b);
+    });
+    load(0);
+  })();
+
+  /* ---------- Lessons ---------- */
+  var LESSONS = [
+    { name: 'Pinning', fen: '4k3/8/2n5/8/8/8/8/2R1KB2 w - - 0 1', moves: ['f1b5', 'e8e7', 'c1c6'],
+      text: 'A pin freezes a piece because moving it would expose a more valuable piece behind it. When the piece behind is the king, the pinned piece cannot move at all.',
+      caps: ['White to move. The black knight on c6 is on the same diagonal as the black king.', 'The bishop on b5 pins the knight to the king on e8. The knight cannot move.', 'Black steps the king away. The knight is still stuck on c6 and nothing guards it.', 'The rook takes the pinned knight for free. Pinned pieces are easy targets.'] },
+    { name: 'Forks', fen: '4k3/1q6/8/8/4N3/8/8/4K3 w - - 0 1', moves: ['e4d6', 'e8d8', 'd6b7'],
+      text: 'A fork is one piece attacking two targets at once. Knights are the best forking pieces because they jump in an L shape that is hard to see coming.',
+      caps: ['White to move. Look for a square where the knight hits both the king and the queen.', 'The knight jumps to d6. It gives check to the king on e8 and attacks the queen on b7.', 'Black must answer the check, so the queen cannot be saved.', 'The knight captures the queen with check. A whole queen won with one move.'] },
+    { name: 'Skewers', fen: '8/8/8/3k3q/8/8/8/R5K1 w - - 0 1', moves: ['a1a5', 'd5d6', 'a5h5'],
+      text: 'A skewer is the reverse of a pin. You attack a valuable piece, it has to move, and you win the piece standing behind it.',
+      caps: ['White to move. The black king and queen are on the same rank, with the king in front.', 'The rook checks along the fifth rank. The king is in front and the queen is behind it.', 'The king has to leave the rank, and that uncovers the queen.', 'The rook captures the queen. The king was skewered.'] },
+    { name: 'Back-rank mate', fen: '3r2k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1', moves: ['d1d8'],
+      text: 'When a king is boxed in by its own pawns on the back rank, a rook or queen on that rank can deliver checkmate. Make a flight square (luft) for your own king to stay safe.',
+      caps: ['White to move. Black\'s king on g8 is trapped behind the pawns on f7, g7 and h7.', 'The rook takes on d8 with check. The king has no square to run to and nothing can block or capture. Checkmate.'] },
+    { name: 'Queen endgame', fen: '8/8/8/8/4k3/8/8/Q3K3 w - - 0 1', moves: ["e1d2", "e4d5", "d2e3", "d5e6", "a1d4", "e6e7", "d4d5", "e7f6", "e3e4", "f6e7", "e4e5", "e7f8", "d5d7", "f8g8", "e5f6", "g8f8", "d7d8"],
+      text: 'King and queen against a lone king is a forced win. Use the queen to shrink the space the enemy king has, bring your own king closer, and watch out for stalemate.',
+      caps: { 0: 'White to move. Use the queen to cut off the black king, then bring your king closer.', 1: 'White\'s king walks toward the action. The queen already controls the rank and file.', 8: 'The queen stays a knight\'s move away from the king so it cannot be attacked, and the box gets smaller.', 14: 'Your king is next to the black king. Now the queen can finish.', 17: 'Checkmate. The queen gives check next to the king, and your king protects the queen.' } }
+  ];
+  var Les = (function () {
+    var board = new Board($('lessonBoard')), cur = 0, pos0, moves, positions, sans, idx = 0, btns = [];
+    function render() {
+      var L = LESSONS[cur], cap = Array.isArray(L.caps) ? L.caps[idx] : (L.caps[idx] || $('lessonCap').textContent);
+      $('lessonCap').textContent = cap || '';
+      $('lessonCount').textContent = idx + ' / ' + moves.length;
+      $('lessonPrev').disabled = idx === 0; $('lessonNext').disabled = idx === moves.length;
+      markList($('lessonList'), btns, idx);
+    }
+    function jump(n) { idx = n; board.setPosition(positions[n]); if (n) { var m = moves[n - 1]; board.mark(E.sqName(m.f), E.sqName(m.t)); } render(); }
+    function load(i) {
+      cur = i; var L = LESSONS[i], p = E.fromFen(L.fen);
+      positions = [p]; moves = []; sans = [];
+      L.moves.forEach(function (mv) {
+        var m = E.findMove(p, E.sqIdx(mv.slice(0, 2)), E.sqIdx(mv.slice(2, 4)));
+        moves.push(m); sans.push([0, 0, E.san(p, m)]); p = E.make(p, m); positions.push(p);
+      });
+      $('lessonName').textContent = L.name; $('lessonText').textContent = L.text;
+      btns = buildList($('lessonList'), sans, function (n) { jump(n); });
+      $('lessonCap').textContent = '';
+      jump(0);
+      Array.prototype.forEach.call($('lessonTabs').children, function (b, k) { b.setAttribute('aria-pressed', k === i ? 'true' : 'false'); });
+    }
+    $('lessonNext').addEventListener('click', function () { if (idx < moves.length) { board.applyMove(moves[idx]); idx++; render(); } });
+    $('lessonPrev').addEventListener('click', function () { if (idx > 0) jump(idx - 1); });
+    $('lessonReset').addEventListener('click', function () { jump(0); });
+    LESSONS.forEach(function (L, i) {
+      var b = el('button', 'tab', L.name); b.type = 'button'; b.addEventListener('click', function () { load(i); }); $('lessonTabs').appendChild(b);
+    });
+    load(0);
+  })();
+
+  /* ---------- Your own song (for example a track you own) ---------- */
+  var Song = (function () {
+    var audio = $('songAudio'), url = null, active = false;
+    function play() { var p = audio.play(); if (p && p.catch) p.catch(function () { $('songNote').textContent = 'Your browser blocked playback. Press Music to start.'; }); }
+    $('songBtn').addEventListener('click', function () { $('songFile').click(); });
+    $('songFile').addEventListener('change', function (e) {
+      var f = e.target.files && e.target.files[0]; if (!f) return;
+      if (musicOn) toggleMusic();
+      if (url) URL.revokeObjectURL(url);
+      url = URL.createObjectURL(f); audio.src = url; active = true; musicOn = true; play();
+      $('songNote').textContent = 'Playing: ' + f.name; $('ambientBtn').hidden = false; syncMusicButtons();
+    });
+    $('ambientBtn').addEventListener('click', function () {
+      audio.pause(); active = false; musicOn = false; $('ambientBtn').hidden = true; $('songNote').textContent = 'Back to the built-in music.'; syncMusicButtons();
+    });
+    return {
+      get active() { return active; },
+      toggle: function () { if (audio.paused) { play(); musicOn = true; } else { audio.pause(); musicOn = false; } syncMusicButtons(); }
+    };
+  })();
+
+  Array.prototype.forEach.call(document.querySelectorAll('.board'), addCoords);
+
+  document.querySelector('.gate-logo').innerHTML = LOGO.cat;
+
+  /* ---------- Music (generated in the browser, starts on click) ---------- */
+  var CHORDS = [
+    [130.81, 164.81, 196.0, 246.94],
+    [110.0, 130.81, 164.81, 196.0],
+    [87.31, 110.0, 130.81, 164.81],
+    [98.0, 146.83, 196.0, 246.94]
+  ];
+  var ARP = [0, 1, 2, 3, 2, 1, 2, 1];
+  var ac = null, bus = null, step = 0, musicTimer = null, musicOn = false;
+
+  function setupAudio() {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) throw new Error('no audio');
+    ac = new AC();
+    bus = ac.createGain();
+    bus.gain.value = 0.0001;
+    bus.connect(ac.destination);
+    var dly = ac.createDelay(2);
+    dly.delayTime.value = 0.45;
+    var fb = ac.createGain();
+    fb.gain.value = 0.4;
+    var tone = ac.createBiquadFilter();
+    tone.type = 'lowpass';
+    tone.frequency.value = 1500;
+    bus.connect(dly);
+    dly.connect(tone);
+    tone.connect(fb);
+    fb.connect(dly);
+    tone.connect(ac.destination);
+  }
+  function pad(freq, t0, dur) {
+    [-4, 4].forEach(function (det) {
+      var o = ac.createOscillator();
+      o.type = 'triangle';
+      o.frequency.value = freq;
+      o.detune.value = det;
+      var f = ac.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = 900;
+      var g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(0.05, t0 + 2);
+      g.gain.linearRampToValueAtTime(0.0001, t0 + dur + 1.5);
+      o.connect(f); f.connect(g); g.connect(bus);
+      o.start(t0);
+      o.stop(t0 + dur + 1.6);
+    });
+  }
+  function pluck(freq, t0) {
+    var o = ac.createOscillator();
+    o.type = 'sine';
+    o.frequency.value = freq;
+    var g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.08, t0 + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.4);
+    o.connect(g); g.connect(bus);
+    o.start(t0);
+    o.stop(t0 + 1.5);
+  }
+  function tick() {
+    var t = ac.currentTime + 0.1;
+    var k = step % 8;
+    var chord = CHORDS[Math.floor(step / 8) % CHORDS.length];
+    if (k === 0) chord.forEach(function (f) { pad(f, t, 6); });
+    pluck(chord[ARP[k]] * 4, t);
+    step++;
+  }
+  function syncMusicButtons() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-music]'), function (b) {
+      b.textContent = musicOn ? 'Music: on' : 'Music: off';
+      b.setAttribute('aria-pressed', musicOn ? 'true' : 'false');
+    });
+  }
+  function toggleMusic() {
+    if (Song.active) { Song.toggle(); return; }
+    try {
+      if (!ac) setupAudio();
+      if (!musicOn) {
+        ac.resume();
+        var now = ac.currentTime;
+        bus.gain.cancelScheduledValues(now);
+        bus.gain.setValueAtTime(Math.max(bus.gain.value, 0.0001), now);
+        bus.gain.linearRampToValueAtTime(0.55, now + 2);
+        step = 0;
+        tick();
+        musicTimer = setInterval(tick, 750);
+        musicOn = true;
+      } else {
+        var t = ac.currentTime;
+        bus.gain.cancelScheduledValues(t);
+        bus.gain.setValueAtTime(Math.max(bus.gain.value, 0.0001), t);
+        bus.gain.linearRampToValueAtTime(0.0001, t + 1);
+        clearInterval(musicTimer);
+        setTimeout(function () { if (!musicOn && ac) ac.suspend(); }, 1300);
+        musicOn = false;
+      }
+    } catch (e) {
+      musicOn = false;
+    }
+    syncMusicButtons();
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-music]'), function (b) {
+    b.addEventListener('click', toggleMusic);
+  });
+})();
+</script>
+</body>
+</html>
